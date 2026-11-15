@@ -85,11 +85,23 @@
             margin-bottom: 15px;
         }
 
+        .success {
+            color: #287a3d;
+            font-size: 13px;
+            margin-bottom: 15px;
+        }
+
         .daftar {
             text-align: center;
             margin-top: 20px;
             font-size: 14px;
             color: #666;
+        }
+
+        .daftar a {
+            color: #70452c;
+            text-decoration: none;
+            font-weight: bold;
         }
     </style>
 </head>
@@ -102,11 +114,17 @@
             <p>Silakan masuk ke akun pelanggan Anda</p>
         </div>
 
+        @if (session('success'))
+            <div class="success">
+                {{ session('success') }}
+            </div>
+        @endif
+
         @if ($errors->any())
             <div class="error">
                 {{ $errors->first() }}
             </div>
-                @endif
+        @endif
 
         <form action="{{ route('login') }}" method="POST">
             @csrf
@@ -118,6 +136,7 @@
                     id="email"
                     name="email"
                     placeholder="Masukkan email"
+                    value="{{ old('email') }}"
                     required
                 >
             </div>
@@ -139,7 +158,8 @@
         </form>
 
         <div class="daftar">
-            Belum punya akun? Daftar sekarang
+            Belum punya akun?
+            <a href="{{ route('register') }}">Daftar sekarang</a>
         </div>
 
     </div>
