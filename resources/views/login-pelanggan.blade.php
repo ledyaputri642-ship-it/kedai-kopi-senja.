@@ -1,25 +1,25 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset+"UTF-8">
-    <meta name="viewport" comntent="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login Pelanggan - Kedai Kopi Senja</title>
 
     <style>
-        *{
+        * {
             box-sizing: border-box;
             margin: 0;
-            padding: -;
+            padding: 0;
         }
 
         body {
             font-family: Arial, sans-serif;
-            background-color: #5eeee5;
+            background-color: #eee5dc;
             min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
-            padding:10ps;
+            padding: 10px;
         }
 
         .login-container {
@@ -30,14 +30,14 @@
             border-radius: 10px;
         }
 
-        .judul{
+        .judul {
             text-align: center;
             margin-bottom: 25px;
         }
 
         .judul h2 {
-            color: #70453c;
-            margint=bottom: 8px;
+            color: #70452c;
+            margin-bottom: 8px;
         }
 
         .judul p {
@@ -45,11 +45,15 @@
             font-size: 14px;
         }
 
+        .form-group {
+            margin-bottom: 18px;
+        }
+
         .form-group label {
             display: block;
             margin-bottom: 7px;
             color: #444;
-            font-size: 14px:
+            font-size: 14px;
         }
 
         .form-group input {
@@ -57,18 +61,13 @@
             padding: 11px;
             border: 1px solid #ddd;
             border-radius: 6px;
-            font-size: 14px; 
-        }
-
-        .form-group input:focus {
-            outline: none;
-            border-color: #8bfe3c;
+            font-size: 14px;
         }
 
         .btn-login {
             width: 100%;
             padding: 12px;
-            backgorund-color: #70452c;
+            background-color: #70452c;
             color: white;
             border: none;
             border-radius: 6px;
@@ -76,8 +75,14 @@
             cursor: pointer;
         }
 
-        .btn-login:hover{
-            background-collor: #593720
+        .btn-login:hover {
+            background-color: #593720;
+        }
+
+        .error {
+            color: #c0392b;
+            font-size: 13px;
+            margin-bottom: 15px;
         }
 
         .daftar {
@@ -86,31 +91,33 @@
             font-size: 14px;
             color: #666;
         }
-
-        .daftar a {
-            color: #70452c;
-            text-decoration: none;
-            font-weight: bold;
-        }
     </style>
 </head>
 
 <body>
-
-    <div clas="login-container">
+    <div class="login-container">
 
         <div class="judul">
             <h2>Kedai Kopi Senja</h2>
             <p>Silakan masuk ke akun pelanggan Anda</p>
-</div>
- <form>
+        </div>
+
+        @if ($errors->any())
+            <div class="error">
+                {{ $errors->first() }}
+            </div>
+                @endif
+
+        <form action="{{ route('login') }}" method="POST">
+            @csrf
+
             <div class="form-group">
-                <label for="no_hp">Nomor HP</label>
+                <label for="email">Email</label>
                 <input
-                    type="tel"
-                    id="no_hp"
-                    name="no_hp"
-                    placeholder="Masukkan nomor HP"
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="Masukkan email"
                     required
                 >
             </div>
@@ -126,17 +133,15 @@
                 >
             </div>
 
-            <button type="button" class="btn-login">
+            <button type="submit" class="btn-login">
                 Masuk
             </button>
         </form>
 
         <div class="daftar">
-            Belum punya akun?
-            <a href="#">Daftar sekarang</a>
+            Belum punya akun? Daftar sekarang
         </div>
 
     </div>
-
 </body>
 </html>
