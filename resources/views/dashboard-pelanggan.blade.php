@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -25,8 +26,23 @@
         h2 {
             color: #70452c;
         }
+
+        .btn-menu {
+            display: inline-block;
+            background-color: #70452c;
+            color: white;
+            padding: 12px 20px;
+            text-decoration: none;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+
+        .btn-menu:hover {
+            background-color: #593720;
+        }
     </style>
 </head>
+
 <body>
     <div class="container">
         <h2>Selamat Datang di Kedai Kopi Senja!</h2>
@@ -34,6 +50,10 @@
         <p>Halo, {{ Auth::user()->name }}.</p>
 
         <p>Selamat datang di halaman pelanggan.</p>
+
+        <a href="{{ route('menu.pelanggan') }}" class="btn-menu">
+            Lihat Daftar Menu
+        </a>
     </div>
 </body>
 </html>
