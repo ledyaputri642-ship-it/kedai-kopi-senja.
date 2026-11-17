@@ -261,7 +261,10 @@
            class="{{ request()->routeIs('kategori-menu.*') ? 'active' : '' }}">
             Kategori Menu
         </a>
-        <a href="#">Data Resep</a>
+        <a href="{{ route('resep.index') }}"
+           class="{{ request()->routeIs('resep.*') ? 'active' : '' }}">
+            Data Resep
+        </a>
         <a href="{{ route('bahan.index') }}"
            class="{{ request()->routeIs('bahan.*') ? 'active' : '' }}">
             Data Bahan

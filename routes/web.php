@@ -6,6 +6,7 @@ use App\Http\Controllers\KategoriMenuController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\RegisterController;
+use App\Http\Controllers\ResepController;
 use App\Http\Controllers\StokMasukController;
 use Illuminate\Support\Facades\Route;
 
@@ -51,6 +52,9 @@ Route::middleware(['auth', 'role:manajer'])->group(function () {
 
     Route::resource('bahan', BahanController::class)
         ->except(['show', 'destroy']);
+
+    Route::resource('resep', ResepController::class)
+        ->except(['show']);
 
     Route::get('/stok', [StokMasukController::class, 'index'])
         ->name('stok.index');
