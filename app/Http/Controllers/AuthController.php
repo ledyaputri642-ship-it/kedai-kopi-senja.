@@ -17,19 +17,37 @@ class AuthController extends Controller
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            if (Auth::user()->role !== 'pelanggan') {
-                Auth::logout();
+            $role = Auth::user()->role;
 
-                return back()->withErrors([
-                    'email' => 'Akun ini bukan akun pelanggan.',
-                ]);
+            if ($role === 'pelanggan') {
+                return redirect()->route('dashboard.pelanggan');
             }
 
-            return redirect()->route('dashboard.pelanggan');
+            if ($role === 'manajer') {
+                return redirect()->route('bahan.index');
+            }
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors([
+                'email' => 'Silakan gunakan halaman login sesuai akun Anda.',
+            ]);
         }
 
         return back()->withErrors([
             'email' => 'Email atau password salah.',
         ]);
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/');
     }
 }

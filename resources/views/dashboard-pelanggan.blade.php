@@ -54,6 +54,12 @@
         <a href="{{ route('menu.pelanggan') }}" class="btn-menu">
             Lihat Daftar Menu
         </a>
+
+        
+<a href="{{ route('pesanan.create') }}" class="btn-menu">
+    Buat Pesanan
+</a>
+
     </div>
 </body>
 </html>
