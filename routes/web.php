@@ -1,12 +1,13 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\RegisterController;
+use App\Http\Controllers\BahanController;
+use App\Http\Controllers\KategoriMenuController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PesananController;
-use App\Http\Controllers\BahanController;
+use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\StokMasukController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('login-pelanggan');
@@ -44,6 +45,10 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 
 // KHUSUS MANAJER
 Route::middleware(['auth', 'role:manajer'])->group(function () {
+    Route::resource('kategori-menu', KategoriMenuController::class)
+        ->parameters(['kategori-menu' => 'kategoriMenu'])
+        ->except(['show']);
+
     Route::resource('bahan', BahanController::class)
         ->except(['show', 'destroy']);
 

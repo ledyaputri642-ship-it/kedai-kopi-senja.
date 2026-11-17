@@ -29,6 +29,8 @@
             color: #fff;
             padding: 22px 15px;
             overflow-y: auto;
+            overflow-x: hidden;
+            z-index: 100;
         }
 
         .brand {
@@ -110,19 +112,34 @@
     background: #75463b;
     color: white;
 }
+
+        .content {
+            width: calc(100% - 235px);
+            min-width: 0;
+            min-height: 100vh;
+            margin-left: 235px;
+            padding: 28px 32px;
+        }
+
         .topbar {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            min-width: 0;
             margin-bottom: 28px;
             padding-bottom: 17px;
             border-bottom: 1px solid #e9e1d8;
+        }
+
+        .topbar > div {
+            min-width: 0;
         }
 
         .topbar h2 {
             font-size: 19px;
             font-weight: 650;
             color: #38271f;
+            overflow-wrap: anywhere;
         }
 
         .topbar p {
@@ -133,6 +150,7 @@
 
         .page-content {
             width: 100%;
+            min-width: 0;
         }
 
         .page-content h2 {
@@ -197,6 +215,7 @@
             }
 
             .content {
+                width: calc(100% - 190px);
                 margin-left: 190px;
                 padding: 20px 16px;
             }
@@ -210,6 +229,7 @@
             }
 
             .content {
+                width: 100%;
                 margin-left: 0;
                 padding: 20px 14px;
             }
@@ -237,7 +257,10 @@
 
         <div class="nav-title">DATA MASTER</div>
         <a href="#">Data Menu</a>
-        <a href="#">Kategori Menu</a>
+        <a href="{{ route('kategori-menu.index') }}"
+           class="{{ request()->routeIs('kategori-menu.*') ? 'active' : '' }}">
+            Kategori Menu
+        </a>
         <a href="#">Data Resep</a>
         <a href="{{ route('bahan.index') }}"
            class="{{ request()->routeIs('bahan.*') ? 'active' : '' }}">
@@ -253,13 +276,13 @@
         <a href="#">HPP dan Margin</a>
 
         <form action="{{ route('logout') }}" method="POST" class="logout-form">
-    @csrf
-    <button type="submit" class="logout-button">
-        ↪ Logout
-    </aside>
+            @csrf
+            <button type="submit" class="logout-button">
+                ↪ Logout
+            </button>
+        </form>
 
-    </button>
-</form>
+    </aside>
 
     <main class="content">
         <div class="topbar">
