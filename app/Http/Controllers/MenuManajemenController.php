@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\KategoriMenu;
+use App\Models\Menu;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class MenuManajemenController extends Controller
+{
+    private const MASTER_KATEGORI = ['DRINK', 'FOOD'];
+
+    public function index(): View
+    {
+        $menus = Menu::with('kategoriMenu')
+            ->orderBy('nama')
+            ->get();
+
+        return view('data-menu.index', compact('menus'));
+    }
+
+    public function create(): View
+    {
+        return view('data-menu.form', [
+            'menu' => null,
+            'kategoriMenus' => $this->kategoriResmi(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        Menu::create($this->validasi($request));
+
+        return redirect()
+            ->route('data-menu.index')
+            ->with('success', 'Menu berhasil ditambahkan.');
+    }
+
+    public function edit(Menu $menu): View
+    {
+        return view('data-menu.form', [
+            'menu' => $menu,
+            'kategoriMenus' => $this->kategoriResmi(),
+        ]);
+    }
+
+    public function update(Request $request, Menu $menu): RedirectResponse
+    {
+        $menu->update($this->validasi($request, $menu));
+
+        return redirect()
+            ->route('data-menu.index')
+            ->with('success', 'Menu berhasil diperbarui.');
+    }
+
+    private function validasi(Request $request, ?Menu $menu = null): array
+    {
+        $uniqueKode = Rule::unique('menu', 'kode');
+
+        if ($menu !== null) {
+            $uniqueKode->ignore($menu->getKey());
+        }
+
+        return $request->validate([
+            'kode' => ['required', 'string', 'max:20', $uniqueKode],
+            'nama' => ['required', 'string', 'max:255'],
+            'kategori_menu_id' => [
+                'required',
+                'integer',
+                Rule::exists('kategori_menu', 'id')
+                    ->where(fn ($query) => $query->whereIn('kode_kategori', self::MASTER_KATEGORI)),
+            ],
+            'harga' => [
+                'required',
+                'numeric',
+                'decimal:0,2',
+                'gt:0',
+                'max:9999999999.99',
+            ],
+            'status' => ['required', Rule::in(['tersedia', 'habis'])],
+        ], [
+            'kode.required' => 'Kode menu wajib diisi.',
+            'kode.unique' => 'Kode menu sudah digunakan.',
+            'nama.required' => 'Nama menu wajib diisi.',
+            'kategori_menu_id.required' => 'Kategori menu wajib dipilih.',
+            'kategori_menu_id.exists' => 'Pilih kategori dari master DRINK atau FOOD.',
+            'harga.required' => 'Harga jual wajib diisi.',
+            'harga.numeric' => 'Harga jual harus berupa angka.',
+            'harga.decimal' => 'Harga jual maksimal memiliki dua angka desimal.',
+            'harga.gt' => 'Harga jual harus lebih dari nol.',
+            'status.required' => 'Status menu wajib dipilih.',
+            'status.in' => 'Status menu tidak valid.',
+        ]);
+    }
+
+    private function kategoriResmi(): Collection
+    {
+        return KategoriMenu::query()
+            ->whereIn('kode_kategori', self::MASTER_KATEGORI)
+            ->orderBy('nama_kategori')
+            ->get();
+    }
+}

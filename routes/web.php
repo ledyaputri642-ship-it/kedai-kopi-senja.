@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BahanController;
 use App\Http\Controllers\KategoriMenuController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\MenuManajemenController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ResepController;
@@ -46,6 +47,10 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 
 // KHUSUS MANAJER
 Route::middleware(['auth', 'role:manajer'])->group(function () {
+    Route::resource('data-menu', MenuManajemenController::class)
+        ->parameters(['data-menu' => 'menu'])
+        ->except(['show', 'destroy']);
+
     Route::resource('kategori-menu', KategoriMenuController::class)
         ->parameters(['kategori-menu' => 'kategoriMenu'])
         ->except(['show']);

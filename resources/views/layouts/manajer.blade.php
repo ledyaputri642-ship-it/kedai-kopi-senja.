@@ -256,7 +256,10 @@
         <a href="#" >Dashboard Manajer</a>
 
         <div class="nav-title">DATA MASTER</div>
-        <a href="#">Data Menu</a>
+        <a href="{{ route('data-menu.index') }}"
+           class="{{ request()->routeIs('data-menu.*') ? 'active' : '' }}">
+            Data Menu
+        </a>
         <a href="{{ route('kategori-menu.index') }}"
            class="{{ request()->routeIs('kategori-menu.*') ? 'active' : '' }}">
             Kategori Menu
