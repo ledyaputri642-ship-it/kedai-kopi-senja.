@@ -15,8 +15,12 @@ Route::get('/', function () {
     return view('login-pelanggan');
 });
 
+Route::get('/login', function () {
+    return view('login-pelanggan');
+})->name('login');
+
 Route::post('/login', [AuthController::class, 'login'])
-    ->name('login');
+    ->name('login.store');
 
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
@@ -28,6 +32,13 @@ Route::get('/register', function () {
 
 Route::post('/register', [RegisterController::class, 'register'])
     ->name('register.store');
+
+// KHUSUS KASIR
+Route::middleware(['auth', 'role:kasir'])->group(function () {
+    Route::get('/dashboard-kasir', function () {
+        return view('dashboard-kasir');
+    })->name('dashboard.kasir');
+});
 
 // KHUSUS PELANGGAN
 Route::middleware(['auth', 'role:pelanggan'])->group(function () {
@@ -47,6 +58,10 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 
 // KHUSUS MANAJER
 Route::middleware(['auth', 'role:manajer'])->group(function () {
+    Route::get('/dashboard-manajer', function () {
+        return view('dashboard-manajer');
+    })->name('dashboard.manajer');
+
     Route::resource('data-menu', MenuManajemenController::class)
         ->parameters(['data-menu' => 'menu'])
         ->except(['show', 'destroy']);

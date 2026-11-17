@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
-    public function login(Request $request)
+    public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => 'required|email',
@@ -24,30 +25,34 @@ class AuthController extends Controller
             }
 
             if ($role === 'manajer') {
-                return redirect()->route('bahan.index');
+                return redirect()->route('dashboard.manajer');
+            }
+
+            if ($role === 'kasir') {
+                return redirect()->route('dashboard.kasir');
             }
 
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return back()->withErrors([
+            return redirect()->route('login')->withErrors([
                 'email' => 'Silakan gunakan halaman login sesuai akun Anda.',
             ]);
         }
 
-        return back()->withErrors([
+        return redirect()->route('login')->withErrors([
             'email' => 'Email atau password salah.',
         ]);
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect()->route('login');
     }
 }

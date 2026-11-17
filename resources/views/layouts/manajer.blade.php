@@ -253,7 +253,10 @@
         </div>
 
         <div class="nav-title">MENU UTAMA</div>
-        <a href="#" >Dashboard Manajer</a>
+        <a href="{{ route('dashboard.manajer') }}"
+           class="{{ request()->routeIs('dashboard.manajer') ? 'active' : '' }}">
+            Dashboard Manajer
+        </a>
 
         <div class="nav-title">DATA MASTER</div>
         <a href="{{ route('data-menu.index') }}"

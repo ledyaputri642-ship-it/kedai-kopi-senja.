@@ -40,6 +40,20 @@
         .btn-menu:hover {
             background-color: #593720;
         }
+
+        .logout-form {
+            display: inline-block;
+        }
+
+        .btn-logout {
+            background: transparent;
+            border: 1px solid #70452c;
+            border-radius: 6px;
+            color: #70452c;
+            cursor: pointer;
+            margin-top: 15px;
+            padding: 11px 20px;
+        }
     </style>
 </head>
 
@@ -59,6 +73,11 @@
 <a href="{{ route('pesanan.create') }}" class="btn-menu">
     Buat Pesanan
 </a>
+
+        <form action="{{ route('logout') }}" method="POST" class="logout-form">
+            @csrf
+            <button type="submit" class="btn-logout">Logout</button>
+        </form>
 
     </div>
 </body>

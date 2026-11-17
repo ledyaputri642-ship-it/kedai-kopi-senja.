@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login Pelanggan - Kedai Kopi Senja</title>
+    <title>Login - Kedai Kopi Senja</title>
 
     <style>
         * {
@@ -111,7 +111,7 @@
 
         <div class="judul">
             <h2>Kedai Kopi Senja</h2>
-            <p>Silakan masuk ke akun pelanggan Anda</p>
+            <p>Silakan masuk dengan akun Anda</p>
         </div>
 
         @if (session('success'))
@@ -126,7 +126,7 @@
             </div>
         @endif
 
-        <form action="{{ route('login') }}" method="POST">
+        <form action="{{ route('login.store') }}" method="POST">
             @csrf
 
             <div class="form-group">
