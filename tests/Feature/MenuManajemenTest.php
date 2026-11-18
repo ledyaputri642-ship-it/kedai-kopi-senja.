@@ -325,6 +325,7 @@ it('offers only active menus with recipes on the order form', function () {
         'kode' => 'BHN-T01',
         'nama' => 'Bahan Menu Uji',
         'satuan' => 'g',
+        'stok' => 100,
         'harga_per_satuan' => 100,
     ]);
     Resep::create([

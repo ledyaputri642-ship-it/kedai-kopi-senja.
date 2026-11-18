@@ -5,6 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
+    Schema::dropIfExists('pesanan');
     Schema::dropIfExists('users');
 
     Schema::create('users', function (Blueprint $table) {
@@ -17,6 +18,16 @@ beforeEach(function () {
         $table->string('no_hp', 20)->nullable();
         $table->string('role')->default('pelanggan');
         $table->boolean('is_active')->default(true);
+        $table->timestamps();
+    });
+
+    Schema::create('pesanan', function (Blueprint $table) {
+        $table->id();
+        $table->string('nomor_pesanan')->nullable();
+        $table->unsignedBigInteger('user_id')->nullable();
+        $table->integer('nomor_meja')->default(1);
+        $table->string('status')->default('baru');
+        $table->decimal('total', 12, 2)->default(0);
         $table->timestamps();
     });
 });

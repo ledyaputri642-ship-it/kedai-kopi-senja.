@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Actions\PerbaruiKetersediaanMenu;
 use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class MenuController extends Controller
 {
-    public function index()
+    public function index(PerbaruiKetersediaanMenu $ketersediaanMenu): View
     {
+        $ketersediaanMenu->handle();
+
         $menu = DB::table('menu')
             ->where('status', 'tersedia')
             ->orderBy('nama')
