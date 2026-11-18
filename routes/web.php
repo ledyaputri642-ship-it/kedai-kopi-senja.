@@ -5,6 +5,7 @@ use App\Http\Controllers\BahanController;
 use App\Http\Controllers\KategoriMenuController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\MenuManajemenController;
+use App\Http\Controllers\OfficialCsvImportController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ResepController;
@@ -61,6 +62,12 @@ Route::middleware(['auth', 'role:manajer'])->group(function () {
     Route::get('/dashboard-manajer', function () {
         return view('dashboard-manajer');
     })->name('dashboard.manajer');
+
+    Route::get('/import-csv', [OfficialCsvImportController::class, 'index'])
+        ->name('import-csv.index');
+
+    Route::post('/import-csv', [OfficialCsvImportController::class, 'store'])
+        ->name('import-csv.store');
 
     Route::resource('data-menu', MenuManajemenController::class)
         ->parameters(['data-menu' => 'menu'])

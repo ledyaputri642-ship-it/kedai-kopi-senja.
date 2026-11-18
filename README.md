@@ -82,3 +82,13 @@ AI digunakan sebagai alat bantu referensi untuk memahami materi, mempelajari sin
 ## 8. Catatan
 
 Dokumentasi ini akan diperbarui mengikuti perkembangan pengerjaan proyek Kedai Kopi Senja.
+
+## 9. Import CSV Resmi Varian C
+
+Manajer dapat menjalankan impor melalui **Import CSV Resmi** di panel Manajer. Sistem hanya membaca lima berkas resmi di `database/data/UKK_RPL_2026-2027_CSV_Siswa/Varian_C_Kafe/` dan memeriksa keberadaan, header, jumlah kolom, nilai numerik, satuan, serta referensi kategori/menu sebelum menulis data. Seluruh penulisan kategori, bahan, menu, resep, dan stok berada dalam satu transaksi; kegagalan database membatalkan seluruh perubahan.
+
+Impor mempertahankan record yang sudah ada dan tidak mengganti nilai atau menghapus data. Identitas data dicocokkan berdasarkan kode resmi, dengan pencocokan nama yang tidak peka huruf besar-kecil dan merapatkan spasi sebagai pencegah duplikasi untuk data lama tanpa kode resmi. Komposisi resep yang sudah ada juga dilewati. Jika nama menu sudah ada dengan kode berbeda, resep CSV untuk menu tersebut dilewati agar komposisi lama tidak tercampur dengan resep resmi.
+
+Nilai `kg` dikonversi ke `g` dan `liter` ke `ml`; jumlah stok dan takaran dikalikan 1.000. Harga per satuan hanya dibagi 1.000 untuk bahan yang sumbernya memakai `kg` atau `liter`; harga untuk `g`, `ml`, dan `pcs` dipertahankan. Satuan `pcs` tetap `pcs`. Bahan baru mendapat `stok_minimum` 0. Nama bahan resep dicocokkan setelah normalisasi huruf/spasi; alias resmi `Biji kopi arabica` dipetakan ke `Biji kopi arabika`. Bahan resep yang tidak ada pada master, termasuk `Susu oat` dan `Sirup vanila`, dilewati dan dilaporkan.
+
+CSV stok demo tidak menyediakan tanggal atau pengguna. Catatan stok impor menggunakan tanggal saat impor, Manajer yang sedang login, dan penanda sumber `CSV resmi: seed_stok_demo.csv`; penanda ini dipakai untuk mencegah pergerakan stok yang sama ditambahkan ulang. Hasil impor menampilkan jumlah data berhasil, dilewati, dan gagal per jenis data serta totalnya.

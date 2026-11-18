@@ -275,6 +275,10 @@
            class="{{ request()->routeIs('bahan.*') ? 'active' : '' }}">
             Data Bahan
         </a>
+        <a href="{{ route('import-csv.index') }}"
+           class="{{ request()->routeIs('import-csv.*') ? 'active' : '' }}">
+            Import CSV Resmi
+        </a>
 
         <div class="nav-title">PERSEDIAAN</div>
         <a href="#">Stok Bahan</a>
