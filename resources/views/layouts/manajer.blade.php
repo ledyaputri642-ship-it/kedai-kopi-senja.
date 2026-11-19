@@ -231,11 +231,7 @@
         <div class="nav-title">DATA MASTER</div>
         <a href="{{ route('data-menu.index') }}"
            class="{{ request()->routeIs('data-menu.*') ? 'active' : '' }}">
-            Data Menu
-        </a>
-        <a href="{{ route('kategori-menu.index') }}"
-           class="{{ request()->routeIs('kategori-menu.*') ? 'active' : '' }}">
-            Kategori Menu
+            Data Menu dan Kategori
         </a>
         <a href="{{ route('resep.index') }}"
            class="{{ request()->routeIs('resep.*') ? 'active' : '' }}">
@@ -243,31 +239,20 @@
         </a>
         <a href="{{ route('bahan.index') }}"
            class="{{ request()->routeIs('bahan.*') ? 'active' : '' }}">
-            Data Bahan
+            Data Bahan dan Stok
         </a>
 
         <div class="nav-title">PERSEDIAAN</div>
-        <a href="{{ route('stok-bahan.index') }}"
-           class="{{ request()->routeIs('stok-bahan.*') ? 'active' : '' }}">
-            Stok Bahan
-        </a>
         <a href="{{ route('stok.index') }}"
            class="{{ request()->routeIs('stok.*') ? 'active' : '' }}">
             Stok Masuk
         </a>
-        <a href="{{ route('laporan.index') }}#bahan"
-           class="{{ request()->routeIs('laporan.index') && request()->get('bagian') === 'bahan' ? 'active' : '' }}">
-            Laporan Bahan Menipis
-        </a>
 
         <div class="nav-title">LAPORAN</div>
-        <a href="{{ route('laporan.index') }}#penjualan">
-            Laporan Penjualan
+        <a href="{{ route('laporan.index') }}"
+           class="{{ request()->routeIs('laporan.index') ? 'active' : '' }}">
+            Semua Laporan
         </a>
-        <a href="{{ route('laporan.index') }}#margin">
-            HPP dan Margin
-        </a>
-
         <form action="{{ route('logout') }}" method="POST" class="logout-form">
             @csrf
             <button type="submit" class="logout-button">Logout</button>
@@ -279,6 +264,7 @@
             <div>
                 <h2>@yield('heading', 'Panel Manajer')</h2>
                 <p>Kelola operasional Kedai Kopi Senja</p>
+                <a href="{{ route('manajer.password.edit') }}" style="display:inline-block;margin-top:8px;color:#795548">Ganti Password</a>
             </div>
         </div>
 

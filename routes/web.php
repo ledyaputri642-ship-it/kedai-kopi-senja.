@@ -9,6 +9,7 @@ use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\MenuManajemenController;
 use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\PasswordManajerController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\PesananKasirController;
 use App\Http\Controllers\RiwayatPesananController;
@@ -86,6 +87,9 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 
 // KHUSUS MANAJER
 Route::middleware(['auth', 'role:manajer'])->group(function () {
+    Route::get('/manajer/password', [PasswordManajerController::class, 'edit'])->name('manajer.password.edit');
+    Route::put('/manajer/password', [PasswordManajerController::class, 'update'])->name('manajer.password.update');
+    Route::post('/laporan/sinkronkan-harga-supplier', [LaporanController::class, 'sinkronkanHargaSupplier'])->name('laporan.supplier.sync');
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
 
     Route::get('/dashboard-manajer', [DashboardManajerController::class, 'index'])

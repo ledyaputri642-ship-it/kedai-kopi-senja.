@@ -20,7 +20,9 @@ class MenuManajemenController extends Controller
             ->orderBy('nama')
             ->get();
 
-        return view('data-menu.index', compact('menus'));
+        $kategoriMenus = KategoriMenu::withCount('menus')->orderBy('nama_kategori')->get();
+
+        return view('data-menu.index', compact('menus', 'kategoriMenus'));
     }
 
     public function create(): View
