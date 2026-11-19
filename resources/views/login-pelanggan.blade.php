@@ -168,11 +168,6 @@
 
         <a class="lupa-password" href="{{ route('password.request') }}">Lupa password?</a>
 
-        <div class="daftar">
-            Belum punya akun?
-            <a href="{{ route('register') }}">Daftar sekarang</a>
-        </div>
-
     </div>
 </body>
 </html>
