@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Bahan;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Database\QueryException;
 
 class BahanController extends Controller
 {
@@ -93,5 +94,22 @@ class BahanController extends Controller
         return redirect()
             ->route('bahan.index')
             ->with('success', 'Data bahan berhasil diperbarui.');
+    }
+
+    public function destroy($id)
+    {
+        $bahan = Bahan::findOrFail($id);
+
+        try {
+            $bahan->delete();
+
+            return redirect()->route('bahan.index')
+                ->with('success', 'Bahan berhasil dihapus.');
+        } catch (QueryException $e) {
+            return redirect()->route('bahan.index')
+                ->withErrors([
+                    'hapus' => 'Bahan tidak dapat dihapus karena masih digunakan atau memiliki riwayat terkait.'
+                ]);
+        }
     }
 }

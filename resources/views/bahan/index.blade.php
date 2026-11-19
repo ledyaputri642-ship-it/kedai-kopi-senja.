@@ -1,4 +1,4 @@
-﻿@extends('layouts.manajer')
+@extends('layouts.manajer')
 
 @section('title', 'Data Bahan')
 @section('heading', 'Data Bahan dan Persediaan')
@@ -57,7 +57,14 @@
                             <span class="bahan-status bahan-normal">Tersedia</span>
                         @endif
                     </td>
-                    <td><a href="{{ route('bahan.edit', $item->id) }}">Edit</a></td>
+                    <td style="white-space:nowrap">
+    <a href="{{ route('bahan.edit', $item->id) }}">Edit</a>
+    <form action="{{ route('bahan.destroy', $item->id) }}" method="POST" style="display:inline" onsubmit="return confirm('Yakin ingin menghapus bahan ini?')">
+        @csrf
+        @method('DELETE')
+        <button type="submit" style="border:0;background:#a52d2d;color:white;padding:6px 10px;border-radius:5px;cursor:pointer">Hapus</button>
+    </form>
+</td>
                 </tr>
             @empty
                 <tr><td colspan="8" style="text-align:center">Belum ada data bahan.</td></tr>

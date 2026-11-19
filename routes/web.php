@@ -111,8 +111,7 @@ Route::middleware(['auth', 'role:manajer'])->group(function () {
         ->parameters(['kategori-menu' => 'kategoriMenu'])
         ->except(['show', 'destroy']);
 
-    Route::resource('bahan', BahanController::class)
-        ->except(['show', 'destroy']);
+    Route::resource('bahan', BahanController::class)->except(['show']);
 
     Route::patch('/resep/{resep}/status', [ResepController::class, 'toggleStatus'])
         ->name('resep.toggle-status');
