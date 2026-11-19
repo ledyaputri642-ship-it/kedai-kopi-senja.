@@ -92,9 +92,13 @@ it('validates required login fields', function () {
 it('allows each role to access only its dashboard and manager routes stay protected', function (string $role, string $dashboardRoute, array $forbiddenRoutes) {
     $user = User::factory()->create(['role' => $role]);
 
-    $this->actingAs($user)
+    $dashboardResponse = $this->actingAs($user)
         ->get(route($dashboardRoute))
         ->assertOk();
+
+    if ($role === 'manajer') {
+        $dashboardResponse->assertSee('Penjualan Selesai Hari Ini');
+    }
 
     foreach ($forbiddenRoutes as $routeName) {
         $this->get(route($routeName))->assertForbidden();

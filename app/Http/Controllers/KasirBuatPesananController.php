@@ -21,6 +21,7 @@ class KasirBuatPesananController extends Controller
             ->whereExists(function ($query) {
                 $query->selectRaw('1')
                     ->from('resep')
+                    ->where('resep.aktif', true)
                     ->whereColumn('resep.menu_id', 'menu.id');
             })
             ->orderBy('nama')

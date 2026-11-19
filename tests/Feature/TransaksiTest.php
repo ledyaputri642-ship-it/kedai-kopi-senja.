@@ -58,6 +58,7 @@ beforeEach(function () {
         $table->foreignId('menu_id')->constrained('menu')->cascadeOnDelete();
         $table->foreignId('bahan_id')->constrained('bahan')->cascadeOnDelete();
         $table->decimal('jumlah', 12, 2);
+        $table->boolean('aktif')->default(true);
         $table->timestamps();
         $table->unique(['menu_id', 'bahan_id']);
     });
@@ -351,4 +352,39 @@ it('keeps a customer from creating a second new order', function () {
 
     $this->assertDatabaseCount('pesanan', 1);
     expect((float) $bahan->fresh()->stok)->toBe(49.0);
+});
+
+it('ignores inactive recipe compositions when validating and deducting order stock', function () {
+    $pelanggan = buatPenggunaTransaksi('pelanggan', 'pelanggan-resep-nonaktif@example.test');
+    $bahanAktif = Bahan::create([
+        'kode' => 'BHN-RA1',
+        'nama' => 'Bahan Resep Aktif',
+        'satuan' => 'g',
+        'stok' => 20,
+    ]);
+    $bahanNonaktif = Bahan::create([
+        'kode' => 'BHN-RA2',
+        'nama' => 'Bahan Resep Nonaktif',
+        'satuan' => 'g',
+        'stok' => 0,
+    ]);
+    $menu = buatMenuTransaksi('MNU-RA1', 'Menu Resep Aktif', 10000, $bahanAktif, 10);
+    $resepNonaktif = Resep::create([
+        'menu_id' => $menu->id,
+        'bahan_id' => $bahanNonaktif->id,
+        'jumlah' => 5,
+        'aktif' => false,
+    ]);
+
+    $this->actingAs($pelanggan)
+        ->post(route('pesanan.store'), [
+            'nomor_meja' => 6,
+            'metode' => 'tunai',
+            'jumlah' => [$menu->id => 1],
+        ])
+        ->assertRedirect(route('pesanan.create'));
+
+    expect((float) $bahanAktif->fresh()->stok)->toBe(10.0);
+    expect((float) $bahanNonaktif->fresh()->stok)->toBe(0.0);
+    $this->assertModelExists($resepNonaktif);
 });

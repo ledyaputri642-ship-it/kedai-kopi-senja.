@@ -13,6 +13,7 @@
         .nav-link:hover,.nav-link.active{background:#72513e;color:#fff}
         .main{margin-left:225px;min-height:100vh}
         .topbar{height:70px;background:#fff;border-bottom:1px solid #eee5dc;display:flex;align-items:center;justify-content:space-between;padding:0 30px}
+        .topbar form{margin:0}
         .topbar strong{font-size:14px}
         .logout{border:0;background:#70452c;color:#fff;padding:9px 14px;border-radius:6px;cursor:pointer}
         .content{padding:28px 30px}

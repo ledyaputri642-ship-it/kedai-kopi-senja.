@@ -74,6 +74,8 @@
     Buat Pesanan
 </a>
 
+        <a href="{{ route('pesanan.riwayat') }}" class="btn-menu">Riwayat Pesanan</a>
+
         <form action="{{ route('logout') }}" method="POST" class="logout-form">
             @csrf
             <button type="submit" class="btn-logout">Logout</button>

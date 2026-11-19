@@ -91,31 +91,15 @@ class KategoriMenuController extends Controller
             ->with('success', 'Kategori menu berhasil diperbarui.');
     }
 
-    public function destroy(KategoriMenu $kategoriMenu): RedirectResponse
+    public function toggleStatus(KategoriMenu $kategoriMenu): RedirectResponse
     {
-        $dapatDihapus = DB::transaction(function () use ($kategoriMenu): bool {
-            $kategoriMenu = KategoriMenu::whereKey($kategoriMenu->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($kategoriMenu->menus()->exists()) {
-                return false;
-            }
-
-            $kategoriMenu->delete();
-
-            return true;
-        });
-
-        if (! $dapatDihapus) {
-            return redirect()
-                ->route('kategori-menu.index')
-                ->with('error', 'Kategori tidak dapat dihapus karena masih digunakan oleh menu.');
-        }
+        $kategoriMenu->update([
+            'is_active' => ! $kategoriMenu->is_active,
+        ]);
 
         return redirect()
             ->route('kategori-menu.index')
-            ->with('success', 'Kategori menu berhasil dihapus.');
+            ->with('success', 'Status kategori menu berhasil diperbarui.');
     }
 
     private function validasi(Request $request, ?KategoriMenu $kategoriMenu = null): array

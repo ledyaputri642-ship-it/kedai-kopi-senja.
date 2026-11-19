@@ -49,6 +49,7 @@ class BuatPesanan
             $resep = DB::table('resep')
                 ->join('bahan', 'resep.bahan_id', '=', 'bahan.id')
                 ->whereIn('resep.menu_id', array_keys($pilihan))
+                ->where('resep.aktif', true)
                 ->select('resep.menu_id', 'resep.bahan_id', 'resep.jumlah')
                 ->get();
 

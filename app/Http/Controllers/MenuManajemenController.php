@@ -44,7 +44,7 @@ class MenuManajemenController extends Controller
     {
         return view('data-menu.form', [
             'menu' => $menu,
-            'kategoriMenus' => $this->kategoriResmi(),
+            'kategoriMenus' => $this->kategoriResmi($menu),
         ]);
     }
 
@@ -72,7 +72,16 @@ class MenuManajemenController extends Controller
                 'required',
                 'integer',
                 Rule::exists('kategori_menu', 'id')
-                    ->where(fn ($query) => $query->whereIn('kode_kategori', self::MASTER_KATEGORI)),
+                    ->where(function ($query) use ($menu): void {
+                        $query->whereIn('kode_kategori', self::MASTER_KATEGORI)
+                            ->where(function ($statusQuery) use ($menu): void {
+                                $statusQuery->where('is_active', true);
+
+                                if ($menu?->kategori_menu_id !== null) {
+                                    $statusQuery->orWhere('id', $menu->kategori_menu_id);
+                                }
+                            });
+                    }),
             ],
             'harga' => [
                 'required',
@@ -97,10 +106,17 @@ class MenuManajemenController extends Controller
         ]);
     }
 
-    private function kategoriResmi(): Collection
+    private function kategoriResmi(?Menu $menu = null): Collection
     {
         return KategoriMenu::query()
             ->whereIn('kode_kategori', self::MASTER_KATEGORI)
+            ->where(function ($query) use ($menu): void {
+                $query->where('is_active', true);
+
+                if ($menu?->kategori_menu_id !== null) {
+                    $query->orWhere('id', $menu->kategori_menu_id);
+                }
+            })
             ->orderBy('nama_kategori')
             ->get();
     }

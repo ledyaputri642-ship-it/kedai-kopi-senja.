@@ -6,11 +6,7 @@
     <title>@yield('title', 'Panel Manajer') - Kedai Kopi Senja</title>
 
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
             font-family: 'Segoe UI', Arial, sans-serif;
@@ -25,6 +21,8 @@
             position: fixed;
             top: 0;
             left: 0;
+            display: flex;
+            flex-direction: column;
             background: #302019;
             color: #fff;
             padding: 22px 15px;
@@ -90,28 +88,28 @@
         }
 
         .logout-form {
-    margin-top: 35px;
-    padding-top: 15px;
-    border-top: 1px solid #554137;
-}
+            margin-top: auto;
+            padding-top: 15px;
+            border-top: 1px solid #554137;
+        }
 
-.logout-button {
-    width: 100%;
-    padding: 11px 12px;
-    border: none;
-    border-radius: 7px;
-    background: #57352d;
-    color: #f2c7b9;
-    text-align: left;
-    font-size: 12px;
-    cursor: pointer;
-    transition: .2s;
-}
+        .logout-button {
+            width: 100%;
+            padding: 11px 12px;
+            border: none;
+            border-radius: 7px;
+            background: #57352d;
+            color: #f2c7b9;
+            text-align: left;
+            font-size: 12px;
+            cursor: pointer;
+            transition: .2s;
+        }
 
-.logout-button:hover {
-    background: #75463b;
-    color: white;
-}
+        .logout-button:hover {
+            background: #75463b;
+            color: white;
+        }
 
         .content {
             width: calc(100% - 235px);
@@ -131,9 +129,7 @@
             border-bottom: 1px solid #e9e1d8;
         }
 
-        .topbar > div {
-            min-width: 0;
-        }
+        .topbar > div { min-width: 0; }
 
         .topbar h2 {
             font-size: 19px;
@@ -148,20 +144,9 @@
             margin-top: 5px;
         }
 
-        .page-content {
-            width: 100%;
-            min-width: 0;
-        }
-
-        .page-content h2 {
-            font-size: 19px;
-            margin-bottom: 18px;
-        }
-
-        .page-content h3 {
-            font-size: 15px;
-            margin-bottom: 12px;
-        }
+        .page-content { width: 100%; min-width: 0; }
+        .page-content h2 { font-size: 19px; margin-bottom: 18px; }
+        .page-content h3 { font-size: 15px; margin-bottom: 12px; }
 
         .page-content p,
         .page-content label,
@@ -170,9 +155,7 @@
         .page-content textarea,
         .page-content button,
         .page-content td,
-        .page-content th {
-            font-size: 12px;
-        }
+        .page-content th { font-size: 12px; }
 
         .page-content table {
             width: 100%;
@@ -204,16 +187,10 @@
             background: #fff;
         }
 
-        .page-content button {
-            cursor: pointer;
-        }
+        .page-content button { cursor: pointer; }
 
         @media (max-width: 768px) {
-            .sidebar {
-                width: 190px;
-                padding: 18px 10px;
-            }
-
+            .sidebar { width: 190px; padding: 18px 10px; }
             .content {
                 width: calc(100% - 190px);
                 margin-left: 190px;
@@ -227,25 +204,18 @@
                 height: auto;
                 position: relative;
             }
-
             .content {
                 width: 100%;
                 margin-left: 0;
                 padding: 20px 14px;
             }
-
-            .brand {
-                height: 55px;
-                margin-bottom: 12px;
-            }
+            .brand { height: 55px; margin-bottom: 12px; }
         }
     </style>
 </head>
 <body>
-
     <aside class="sidebar">
         <div class="brand">
-            {{-- Logo kedai akan dipasang di sini nanti --}}
             <div class="brand-name">
                 KEDAI KOPI SENJA
                 <small>MANAGER PANEL</small>
@@ -275,26 +245,33 @@
            class="{{ request()->routeIs('bahan.*') ? 'active' : '' }}">
             Data Bahan
         </a>
-        <a href="{{ route('import-csv.index') }}"
-           class="{{ request()->routeIs('import-csv.*') ? 'active' : '' }}">
-            Import CSV Resmi
-        </a>
 
         <div class="nav-title">PERSEDIAAN</div>
-        <a href="#">Stok Bahan</a>
-        <a href="#">Laporan Bahan Menipis</a>
+        <a href="{{ route('stok-bahan.index') }}"
+           class="{{ request()->routeIs('stok-bahan.*') ? 'active' : '' }}">
+            Stok Bahan
+        </a>
+        <a href="{{ route('stok.index') }}"
+           class="{{ request()->routeIs('stok.*') ? 'active' : '' }}">
+            Stok Masuk
+        </a>
+        <a href="{{ route('laporan.index') }}#bahan"
+           class="{{ request()->routeIs('laporan.index') && request()->get('bagian') === 'bahan' ? 'active' : '' }}">
+            Laporan Bahan Menipis
+        </a>
 
         <div class="nav-title">LAPORAN</div>
-        <a href="#">Laporan Penjualan</a>
-        <a href="#">HPP dan Margin</a>
+        <a href="{{ route('laporan.index') }}#penjualan">
+            Laporan Penjualan
+        </a>
+        <a href="{{ route('laporan.index') }}#margin">
+            HPP dan Margin
+        </a>
 
         <form action="{{ route('logout') }}" method="POST" class="logout-form">
             @csrf
-            <button type="submit" class="logout-button">
-                ↪ Logout
-            </button>
+            <button type="submit" class="logout-button">Logout</button>
         </form>
-
     </aside>
 
     <main class="content">
@@ -309,6 +286,5 @@
             @yield('content')
         </section>
     </main>
-
 </body>
 </html>

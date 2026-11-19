@@ -16,6 +16,7 @@ class PerbaruiKetersediaanMenu
                     ->from('resep')
                     ->join('bahan', 'resep.bahan_id', '=', 'bahan.id')
                     ->whereColumn('resep.menu_id', 'menu.id')
+                    ->where('resep.aktif', true)
                     ->whereColumn('bahan.stok', '<', 'resep.jumlah');
             })
             ->update([

@@ -2,15 +2,19 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BahanController;
+use App\Http\Controllers\DashboardManajerController;
 use App\Http\Controllers\KasirBuatPesananController;
 use App\Http\Controllers\KategoriMenuController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\MenuManajemenController;
-use App\Http\Controllers\OfficialCsvImportController;
+use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\PesananKasirController;
+use App\Http\Controllers\RiwayatPesananController;
 use App\Http\Controllers\RegisterController;
 use App\Http\Controllers\ResepController;
+use App\Http\Controllers\StokBahanController;
 use App\Http\Controllers\StokMasukController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +28,17 @@ Route::get('/login', function () {
 
 Route::post('/login', [AuthController::class, 'login'])
     ->name('login.store');
+
+Route::get('/forgot-password', [PasswordResetController::class, 'create'])
+    ->name('password.request');
+Route::post('/forgot-password', [PasswordResetController::class, 'storeLink'])
+    ->middleware('throttle:6,1')
+    ->name('password.email');
+Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])
+    ->name('password.reset');
+Route::post('/reset-password', [PasswordResetController::class, 'update'])
+    ->middleware('throttle:6,1')
+    ->name('password.update');
 
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
@@ -64,33 +79,37 @@ Route::middleware(['auth', 'role:pelanggan'])->group(function () {
 
     Route::post('/pesanan', [PesananController::class, 'store'])
         ->name('pesanan.store');
+
+    Route::get('/riwayat-pesanan', [RiwayatPesananController::class, 'index'])->name('pesanan.riwayat');
+    Route::get('/riwayat-pesanan/{id}', [RiwayatPesananController::class, 'show'])->name('pesanan.riwayat.show');
 });
 
 // KHUSUS MANAJER
 Route::middleware(['auth', 'role:manajer'])->group(function () {
-    Route::get('/dashboard-manajer', function () {
-        return view('dashboard-manajer');
-    })->name('dashboard.manajer');
+    Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
 
-    Route::get('/import-csv', [OfficialCsvImportController::class, 'index'])
-        ->name('import-csv.index');
-
-    Route::post('/import-csv', [OfficialCsvImportController::class, 'store'])
-        ->name('import-csv.store');
+    Route::get('/dashboard-manajer', [DashboardManajerController::class, 'index'])
+        ->name('dashboard.manajer');
 
     Route::resource('data-menu', MenuManajemenController::class)
         ->parameters(['data-menu' => 'menu'])
         ->except(['show', 'destroy']);
 
+    Route::patch('/kategori-menu/{kategoriMenu}/status', [KategoriMenuController::class, 'toggleStatus'])
+        ->name('kategori-menu.toggle-status');
     Route::resource('kategori-menu', KategoriMenuController::class)
         ->parameters(['kategori-menu' => 'kategoriMenu'])
-        ->except(['show']);
+        ->except(['show', 'destroy']);
 
     Route::resource('bahan', BahanController::class)
         ->except(['show', 'destroy']);
 
+    Route::patch('/resep/{resep}/status', [ResepController::class, 'toggleStatus'])
+        ->name('resep.toggle-status');
     Route::resource('resep', ResepController::class)
-        ->except(['show']);
+        ->except(['show', 'destroy']);
+
+    Route::get('/stok-bahan', [StokBahanController::class, 'index'])->name('stok-bahan.index');
 
     Route::get('/stok', [StokMasukController::class, 'index'])
         ->name('stok.index');

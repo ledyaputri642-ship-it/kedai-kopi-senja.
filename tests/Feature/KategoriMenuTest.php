@@ -14,6 +14,7 @@ beforeEach(function () {
         $table->id();
         $table->string('kode_kategori', 20)->unique();
         $table->string('nama_kategori')->unique();
+        $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
 
@@ -129,7 +130,7 @@ it('creates and updates menu assignments with a category', function () {
     ]);
 });
 
-it('prevents deleting a category that is assigned to a menu', function () {
+it('deactivates and reactivates a category without deleting it or its menus', function () {
     $kategoriMenu = KategoriMenu::create([
         'kode_kategori' => 'DRINK',
         'nama_kategori' => 'Minuman',
@@ -144,24 +145,39 @@ it('prevents deleting a category that is assigned to a menu', function () {
     ]);
 
     $response = $this->actingAs(new User(['role' => 'manajer']))
-        ->delete(route('kategori-menu.destroy', $kategoriMenu));
+        ->patch(route('kategori-menu.toggle-status', $kategoriMenu));
 
-    $response->assertRedirect(route('kategori-menu.index'))
-        ->assertSessionHas('error');
+    $response->assertRedirect(route('kategori-menu.index'));
     $this->assertModelExists($kategoriMenu);
+    $this->assertDatabaseHas('kategori_menu', [
+        'id' => $kategoriMenu->id,
+        'is_active' => false,
+    ]);
+    $this->assertDatabaseHas('menu', [
+        'kategori_menu_id' => $kategoriMenu->id,
+    ]);
+
+    $this->actingAs(new User(['role' => 'manajer']))
+        ->patch(route('kategori-menu.toggle-status', $kategoriMenu))
+        ->assertRedirect(route('kategori-menu.index'));
+
+    $this->assertDatabaseHas('kategori_menu', [
+        'id' => $kategoriMenu->id,
+        'is_active' => true,
+    ]);
 });
 
-it('deletes a category that is not assigned to a menu', function () {
+it('does not expose a category deletion endpoint', function () {
     $kategoriMenu = KategoriMenu::create([
         'kode_kategori' => 'FOOD',
         'nama_kategori' => 'Makanan',
     ]);
 
     $response = $this->actingAs(new User(['role' => 'manajer']))
-        ->delete(route('kategori-menu.destroy', $kategoriMenu));
+        ->delete('/kategori-menu/'.$kategoriMenu->id);
 
-    $response->assertRedirect(route('kategori-menu.index'));
-    $this->assertModelMissing($kategoriMenu);
+    $response->assertMethodNotAllowed();
+    $this->assertModelExists($kategoriMenu);
 });
 
 it('forbids customers from accessing category management', function () {

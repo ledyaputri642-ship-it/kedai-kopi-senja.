@@ -19,6 +19,7 @@ beforeEach(function () {
         $table->id();
         $table->string('kode_kategori', 20)->unique();
         $table->string('nama_kategori')->unique();
+        $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
 
@@ -63,6 +64,7 @@ beforeEach(function () {
         $table->foreignId('menu_id')->constrained('menu')->cascadeOnDelete();
         $table->foreignId('bahan_id')->constrained('bahan')->cascadeOnDelete();
         $table->decimal('jumlah', 12, 2);
+        $table->boolean('aktif')->default(true);
         $table->timestamps();
         $table->unique(['menu_id', 'bahan_id']);
     });
@@ -236,6 +238,29 @@ it('rejects categories outside the DRINK and FOOD master', function () {
         ]);
 
     $response->assertInvalid(['kategori_menu_id']);
+    $this->assertDatabaseCount('menu', 0);
+});
+
+it('does not offer or accept an inactive category for a new menu', function () {
+    $kategoriMenu = KategoriMenu::where('kode_kategori', 'DRINK')->firstOrFail();
+    $kategoriMenu->update(['is_active' => false]);
+
+    $this->actingAs(new User(['role' => 'manajer']))
+        ->get(route('data-menu.create'))
+        ->assertOk()
+        ->assertDontSee('DRINK');
+
+    $this->actingAs(new User(['role' => 'manajer']))
+        ->from(route('data-menu.create'))
+        ->post(route('data-menu.store'), [
+            'kode' => 'MNU-T10',
+            'nama' => 'Menu Kategori Nonaktif Uji',
+            'kategori_menu_id' => $kategoriMenu->id,
+            'harga' => 18000,
+            'status' => 'tersedia',
+        ])
+        ->assertInvalid('kategori_menu_id');
+
     $this->assertDatabaseCount('menu', 0);
 });
 

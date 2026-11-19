@@ -85,7 +85,13 @@ Dokumentasi ini akan diperbarui mengikuti perkembangan pengerjaan proyek Kedai K
 
 ## 9. Import CSV Resmi Varian C
 
-Manajer dapat menjalankan impor melalui **Import CSV Resmi** di panel Manajer. Sistem hanya membaca lima berkas resmi di `database/data/UKK_RPL_2026-2027_CSV_Siswa/Varian_C_Kafe/` dan memeriksa keberadaan, header, jumlah kolom, nilai numerik, satuan, serta referensi kategori/menu sebelum menulis data. Seluruh penulisan kategori, bahan, menu, resep, dan stok berada dalam satu transaksi; kegagalan database membatalkan seluruh perubahan.
+Impor CSV dijalankan melalui terminal, bukan melalui panel aplikasi:
+
+```bash
+php artisan ukk:import-csv email-manajer@example.com
+```
+
+Gunakan email akun Manajer yang akan dicatat pada pergerakan stok demo. Sistem hanya membaca lima berkas resmi di `database/data/UKK_RPL_2026-2027_CSV_Siswa/Varian_C_Kafe/` dan memeriksa keberadaan, header, jumlah kolom, nilai numerik, satuan, serta referensi kategori/menu sebelum menulis data. Seluruh penulisan kategori, bahan, menu, resep, dan stok berada dalam satu transaksi; kegagalan database membatalkan seluruh perubahan.
 
 Impor mempertahankan record yang sudah ada dan tidak mengganti nilai atau menghapus data. Identitas data dicocokkan berdasarkan kode resmi, dengan pencocokan nama yang tidak peka huruf besar-kecil dan merapatkan spasi sebagai pencegah duplikasi untuk data lama tanpa kode resmi. Komposisi resep yang sudah ada juga dilewati. Jika nama menu sudah ada dengan kode berbeda, resep CSV untuk menu tersebut dilewati agar komposisi lama tidak tercampur dengan resep resmi.
 

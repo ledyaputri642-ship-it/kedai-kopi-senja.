@@ -40,6 +40,7 @@ beforeEach(function () {
         $table->foreignId('menu_id')->constrained('menu')->cascadeOnDelete();
         $table->foreignId('bahan_id')->constrained('bahan')->cascadeOnDelete();
         $table->decimal('jumlah', 12, 2);
+        $table->boolean('aktif')->default(true);
         $table->timestamps();
         $table->unique(['menu_id', 'bahan_id']);
     });
@@ -296,7 +297,7 @@ it('rejects an update that duplicates another ingredient in the same menu', func
     ]);
 });
 
-it('deletes only the selected ingredient composition', function () {
+it('deactivates a composition without deleting it', function () {
     $menu = Menu::create([
         'kode' => 'MNU-T10',
         'nama' => 'Menu Uji',
@@ -315,7 +316,7 @@ it('deletes only the selected ingredient composition', function () {
         'satuan' => 'ml',
         'harga_per_satuan' => 50,
     ]);
-    $resepDihapus = Resep::create([
+    $resepDinonaktifkan = Resep::create([
         'menu_id' => $menu->id,
         'bahan_id' => $bahanSatu->id,
         'jumlah' => 10,
@@ -327,13 +328,59 @@ it('deletes only the selected ingredient composition', function () {
     ]);
 
     $response = $this->actingAs(new User(['role' => 'manajer']))
-        ->delete(route('resep.destroy', $resepDihapus));
+        ->patch(route('resep.toggle-status', $resepDinonaktifkan));
 
     $response->assertRedirect(route('resep.index'));
-    $this->assertModelMissing($resepDihapus);
+    $this->assertModelExists($resepDinonaktifkan);
     $this->assertModelExists($resepTersisa);
     $this->assertModelExists($menu);
     $this->assertModelExists($bahanSatu);
+    $this->assertDatabaseHas('resep', [
+        'id' => $resepDinonaktifkan->id,
+        'aktif' => false,
+    ]);
+
+    $this->delete('/resep/'.$resepDinonaktifkan->id)
+        ->assertMethodNotAllowed();
+});
+
+it('excludes inactive compositions from the displayed HPP', function () {
+    $menu = Menu::create([
+        'kode' => 'MNU-T18',
+        'nama' => 'Menu HPP Aktif Uji',
+        'harga' => 20000,
+        'status' => 'tersedia',
+    ]);
+    $bahanAktif = Bahan::create([
+        'kode' => 'BHN-T18',
+        'nama' => 'Bahan Aktif Uji',
+        'satuan' => 'g',
+        'harga_per_satuan' => 100,
+    ]);
+    $bahanNonaktif = Bahan::create([
+        'kode' => 'BHN-T19',
+        'nama' => 'Bahan Nonaktif Uji',
+        'satuan' => 'g',
+        'harga_per_satuan' => 100,
+    ]);
+    Resep::create([
+        'menu_id' => $menu->id,
+        'bahan_id' => $bahanAktif->id,
+        'jumlah' => 10,
+    ]);
+    Resep::create([
+        'menu_id' => $menu->id,
+        'bahan_id' => $bahanNonaktif->id,
+        'jumlah' => 5,
+        'aktif' => false,
+    ]);
+
+    $this->actingAs(new User(['role' => 'manajer']))
+        ->get(route('resep.index'))
+        ->assertOk()
+        ->assertSee('Bahan Nonaktif Uji')
+        ->assertSee('(Nonaktif)')
+        ->assertSee('Rp 1.000,00');
 });
 
 it('shows recipe HPP using the base unit equivalent of ingredient prices', function () {

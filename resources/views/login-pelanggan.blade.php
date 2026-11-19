@@ -103,6 +103,15 @@
             text-decoration: none;
             font-weight: bold;
         }
+
+        .lupa-password {
+            display: block;
+            margin-top: 12px;
+            color: #70452c;
+            font-size: 13px;
+            text-align: right;
+            text-decoration: none;
+        }
     </style>
 </head>
 
@@ -156,6 +165,8 @@
                 Masuk
             </button>
         </form>
+
+        <a class="lupa-password" href="{{ route('password.request') }}">Lupa password?</a>
 
         <div class="daftar">
             Belum punya akun?

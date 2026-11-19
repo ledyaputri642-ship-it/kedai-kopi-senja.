@@ -7,6 +7,7 @@ use App\Models\Menu;
 use App\Models\Resep;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -37,6 +38,7 @@ beforeEach(function () {
         $table->id();
         $table->string('kode_kategori', 20)->unique();
         $table->string('nama_kategori')->unique();
+        $table->boolean('is_active')->default(true);
         $table->timestamps();
     });
 
@@ -73,6 +75,7 @@ beforeEach(function () {
         $table->foreignId('menu_id')->constrained('menu')->cascadeOnDelete();
         $table->foreignId('bahan_id')->constrained('bahan')->cascadeOnDelete();
         $table->decimal('jumlah', 12, 2);
+        $table->boolean('aktif')->default(true);
         $table->timestamps();
         $table->unique(['menu_id', 'bahan_id']);
     });
@@ -90,23 +93,14 @@ beforeEach(function () {
 it('imports official files with normalized units, mapped ingredients, and a summary', function () {
     $manager = User::factory()->create(['role' => 'manajer']);
 
-    $this->actingAs($manager)
-        ->get(route('import-csv.index'))
-        ->assertOk()
-        ->assertSee('bahan.csv')
-        ->assertSee('seed_stok_demo.csv');
+    $this->get('/import-csv')->assertNotFound();
 
-    $response = $this->post(route('import-csv.store'));
-
-    $response->assertRedirect(route('import-csv.index'))
-        ->assertSessionHas('success')
-        ->assertSessionHas('import_summary');
-
-    expect(session('import_summary.total'))->toBe([
-        'berhasil' => 100,
-        'dilewati' => 2,
-        'gagal' => 0,
+    $exitCode = Artisan::call('ukk:import-csv', [
+        'manager_email' => $manager->email,
     ]);
+
+    expect($exitCode)->toBe(0);
+    expect(Artisan::output())->toContain('Impor CSV resmi berhasil diproses.');
 
     $this->assertDatabaseCount('kategori_menu', 2);
     $this->assertDatabaseCount('bahan', 20);
@@ -154,7 +148,8 @@ it('imports official files with normalized units, mapped ingredients, and a summ
     expect(Resep::where('menu_id', Menu::where('kode', 'MNU-007')->value('id'))->count())->toBe(6);
     expect(Bahan::whereIn('nama', ['Susu oat', 'Sirup vanila'])->exists())->toBeFalse();
 
-    $this->get(route('resep.index'))
+    $this->actingAs($manager)
+        ->get(route('resep.index'))
         ->assertOk()
         ->assertSee('Rp 3.840,00');
 
@@ -168,13 +163,12 @@ it('imports official files with normalized units, mapped ingredients, and a summ
 
 it('does not duplicate records or add stock again when imported repeatedly', function () {
     $manager = User::factory()->create(['role' => 'manajer']);
-    $this->actingAs($manager)->post(route('import-csv.store'))->assertRedirect(route('import-csv.index'));
 
-    $this->post(route('import-csv.store'))
-        ->assertRedirect(route('import-csv.index'))
-        ->assertSessionHas('import_summary');
+    $import = app(OfficialCsvImportAction::class);
+    $import->handle((int) $manager->id);
+    $summary = $import->handle((int) $manager->id);
 
-    expect(session('import_summary.total'))->toBe([
+    expect($summary['total'])->toBe([
         'berhasil' => 0,
         'dilewati' => 102,
         'gagal' => 0,
@@ -229,9 +223,7 @@ it('preserves existing records matched by code or normalized name', function () 
 
     $manager = User::factory()->create(['role' => 'manajer']);
 
-    $this->actingAs($manager)
-        ->post(route('import-csv.store'))
-        ->assertRedirect(route('import-csv.index'));
+    app(OfficialCsvImportAction::class)->handle((int) $manager->id);
 
     $this->assertDatabaseCount('bahan', 20);
     $this->assertDatabaseCount('menu', 14);
@@ -269,20 +261,15 @@ it('preserves existing records matched by code or normalized name', function () 
     expect(Resep::where('menu_id', $americano->id)->exists())->toBeFalse();
 });
 
-it('rejects guests and non-managers without importing data', function () {
-    $this->get(route('import-csv.index'))
-        ->assertRedirect(route('login'));
-
-    $this->post(route('import-csv.store'))
-        ->assertRedirect(route('login'));
-
+it('rejects non-manager accounts when running the terminal import', function () {
+    $this->get('/import-csv')->assertNotFound();
     $cashier = User::factory()->create(['role' => 'kasir']);
-    $this->actingAs($cashier)
-        ->get(route('import-csv.index'))
-        ->assertForbidden();
-    $this->post(route('import-csv.store'))
-        ->assertForbidden();
+    $exitCode = Artisan::call('ukk:import-csv', [
+        'manager_email' => $cashier->email,
+    ]);
 
+    expect($exitCode)->toBe(1);
+    expect(Artisan::output())->toContain('Email harus terdaftar sebagai akun Manajer.');
     $this->assertDatabaseCount('kategori_menu', 0);
     $this->assertDatabaseCount('bahan', 0);
     $this->assertDatabaseCount('menu', 0);
@@ -295,11 +282,12 @@ it('reports a missing official source file without changing data', function () {
     $this->app->instance(OfficialCsvImportAction::class, new OfficialCsvImportAction($missingDirectory));
     $manager = User::factory()->create(['role' => 'manajer']);
 
-    $response = $this->actingAs($manager)->post(route('import-csv.store'));
+    $exitCode = Artisan::call('ukk:import-csv', [
+        'manager_email' => $manager->email,
+    ]);
 
-    $response->assertRedirect(route('import-csv.index'))
-        ->assertSessionHas('import_error');
-    expect(session('import_summary.total.gagal'))->toBe(1);
+    expect($exitCode)->toBe(1);
+    expect(Artisan::output())->toContain('File CSV tidak ditemukan atau tidak dapat dibaca: bahan.csv.');
     $this->assertDatabaseCount('bahan', 0);
     $this->assertDatabaseCount('menu', 0);
 });
@@ -315,11 +303,12 @@ it('rejects an official CSV with an invalid header before importing', function (
     $manager = User::factory()->create(['role' => 'manajer']);
 
     try {
-        $response = $this->actingAs($manager)->post(route('import-csv.store'));
+        $exitCode = Artisan::call('ukk:import-csv', [
+            'manager_email' => $manager->email,
+        ]);
 
-        $response->assertRedirect(route('import-csv.index'))
-            ->assertSessionHas('import_error', 'Header CSV tidak sesuai format resmi: bahan.csv.');
-        expect(session('import_summary.total.gagal'))->toBe(1);
+        expect($exitCode)->toBe(1);
+        expect(Artisan::output())->toContain('Header CSV tidak sesuai format resmi: bahan.csv.');
         $this->assertDatabaseCount('kategori_menu', 0);
         $this->assertDatabaseCount('bahan', 0);
         $this->assertDatabaseCount('menu', 0);
@@ -345,11 +334,12 @@ it('rolls back every imported entity when a database write fails', function () {
         ."BEGIN SELECT RAISE(ABORT, 'forced import failure'); END"
     );
 
-    $response = $this->actingAs($manager)->post(route('import-csv.store'));
+    $exitCode = Artisan::call('ukk:import-csv', [
+        'manager_email' => $manager->email,
+    ]);
 
-    $response->assertRedirect(route('import-csv.index'))
-        ->assertSessionHas('import_error', 'Impor gagal. Seluruh perubahan telah dibatalkan.');
-    expect(session('import_summary.total.gagal'))->toBe(102);
+    expect($exitCode)->toBe(1);
+    expect(Artisan::output())->toContain('Impor gagal. Seluruh perubahan telah dibatalkan.');
     $this->assertDatabaseCount('kategori_menu', 0);
     $this->assertDatabaseCount('bahan', 0);
     $this->assertDatabaseCount('menu', 0);

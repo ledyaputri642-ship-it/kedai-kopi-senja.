@@ -12,7 +12,15 @@ class KategoriMenu extends Model
     protected $fillable = [
         'kode_kategori',
         'nama_kategori',
+        'is_active',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
 
     public function menus(): HasMany
     {

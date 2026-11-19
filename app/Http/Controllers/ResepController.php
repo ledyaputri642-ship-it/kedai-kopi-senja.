@@ -22,7 +22,12 @@ class ResepController extends Controller
         foreach ($menus as $menu) {
             $menu->setAttribute(
                 'hpp',
-                round($menu->resep->sum(fn (Resep $resep): float => $resep->biaya()), 2)
+                round(
+                    $menu->resep
+                        ->where('aktif', true)
+                        ->sum(fn (Resep $resep): float => $resep->biaya()),
+                    2
+                )
             );
         }
 
@@ -111,12 +116,14 @@ class ResepController extends Controller
             ->with('success', 'Komposisi resep berhasil diperbarui.');
     }
 
-    public function destroy(Resep $resep): RedirectResponse
+    public function toggleStatus(Resep $resep): RedirectResponse
     {
-        $resep->delete();
+        $resep->update([
+            'aktif' => ! $resep->aktif,
+        ]);
 
         return redirect()
             ->route('resep.index')
-            ->with('success', 'Komposisi bahan berhasil dihapus.');
+            ->with('success', 'Status komposisi resep berhasil diperbarui.');
     }
 }

@@ -73,6 +73,10 @@
             background: #8a2721;
         }
 
+        .kategori-menu-button--activate {
+            background: #287443;
+        }
+
         .kategori-menu-notice {
             margin-bottom: 14px;
             padding: 11px 14px;
@@ -267,7 +271,10 @@
                     <div class="kategori-menu-card__header">
                         <div>
                             <h3>{{ $kategoriMenu->nama_kategori }}</h3>
-                            <p class="kategori-menu-card__meta">Kode: {{ $kategoriMenu->kode_kategori }}</p>
+                            <p class="kategori-menu-card__meta">
+                                Kode: {{ $kategoriMenu->kode_kategori }} ·
+                                {{ $kategoriMenu->is_active ? 'Aktif' : 'Nonaktif' }}
+                            </p>
                         </div>
                         <span class="kategori-menu-card__count">
                             {{ $kategoriMenu->menus->count() }} menu
@@ -289,11 +296,11 @@
                            href="{{ route('kategori-menu.edit', $kategoriMenu) }}">
                             Kelola Menu
                         </a>
-                        <form action="{{ route('kategori-menu.destroy', $kategoriMenu) }}" method="POST">
+                        <form action="{{ route('kategori-menu.toggle-status', $kategoriMenu) }}" method="POST">
                             @csrf
-                            @method('DELETE')
-                            <button class="kategori-menu-button kategori-menu-button--delete" type="submit">
-                                Hapus
+                            @method('PATCH')
+                            <button class="kategori-menu-button {{ $kategoriMenu->is_active ? 'kategori-menu-button--delete' : 'kategori-menu-button--activate' }}" type="submit">
+                                {{ $kategoriMenu->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                             </button>
                         </form>
                     </div>

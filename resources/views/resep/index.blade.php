@@ -43,19 +43,23 @@
                                     @foreach ($menu->resep as $komposisi)
                                         <li>
                                             <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-                                                <span>{{ $komposisi->bahan->nama }} — {{ number_format((float) $komposisi->jumlah, 2, ',', '.') }} {{ $komposisi->bahan->satuanDasar() }}</span>
+                                                <span>
+                                                    {{ $komposisi->bahan->nama }} — {{ number_format((float) $komposisi->jumlah, 2, ',', '.') }} {{ $komposisi->bahan->satuanDasar() }}
+                                                    @unless ($komposisi->aktif)
+                                                        <strong style="color:#8a2721;">(Nonaktif)</strong>
+                                                    @endunless
+                                                </span>
                                                 <span style="display:flex; gap:6px; align-items:center;">
                                                     <a href="{{ route('resep.edit', $komposisi) }}"
                                                        style="padding:5px 8px; border-radius:5px; background:#795548; color:#fff; text-decoration:none;">
                                                         Edit
                                                     </a>
-                                                    <form action="{{ route('resep.destroy', $komposisi) }}" method="POST"
-                                                          onsubmit="return confirm('Hapus komposisi bahan ini dari resep?')">
+                                                    <form action="{{ route('resep.toggle-status', $komposisi) }}" method="POST">
                                                         @csrf
-                                                        @method('DELETE')
+                                                        @method('PATCH')
                                                         <button type="submit"
-                                                                style="padding:5px 8px; border:0; border-radius:5px; background:#8a2721; color:#fff;">
-                                                            Hapus
+                                                                style="padding:5px 8px; border:0; border-radius:5px; background:{{ $komposisi->aktif ? '#8a2721' : '#287443' }}; color:#fff;">
+                                                            {{ $komposisi->aktif ? 'Nonaktifkan' : 'Aktifkan' }}
                                                         </button>
                                                     </form>
                                                 </span>

@@ -21,6 +21,7 @@ class PesananController extends Controller
             ->whereExists(function ($query) {
                 $query->select(DB::raw(1))
                     ->from('resep')
+                    ->where('resep.aktif', true)
                     ->whereColumn('resep.menu_id', 'menu.id');
             })
             ->orderBy('nama')

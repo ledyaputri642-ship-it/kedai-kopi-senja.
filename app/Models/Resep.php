@@ -13,7 +13,15 @@ class Resep extends Model
         'menu_id',
         'bahan_id',
         'jumlah',
+        'aktif',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'aktif' => 'boolean',
+        ];
+    }
 
     public function menu(): BelongsTo
     {
