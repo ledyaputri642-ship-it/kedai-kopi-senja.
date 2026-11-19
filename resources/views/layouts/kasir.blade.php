@@ -31,7 +31,10 @@
     <aside class="sidebar">
         <div class="brand">KEDAI KOPI SENJA</div>
         <a class="nav-link" href="{{ route('dashboard.kasir') }}">Dashboard</a>
-        <a class="nav-link {{ request()->routeIs('kasir.pesanan.*') ? 'active' : '' }}" href="{{ route('kasir.pesanan.index') }}">Daftar Pesanan</a>
+        <a class="nav-link {{ request()->routeIs('kasir.pesanan.create') ? 'active' : '' }}" href="{{ route('kasir.pesanan.create') }}">Pesanan Baru</a>
+        <a class="nav-link {{ request()->routeIs('kasir.pesanan.index') || request()->routeIs('kasir.pesanan.show') ? 'active' : '' }}" href="{{ route('kasir.pesanan.index') }}">Daftar Pesanan</a>
+        <a class="nav-link {{ request()->routeIs('kasir.menu.*') ? 'active' : '' }}" href="{{ route('kasir.menu.index') }}">Daftar Menu</a>
+        <a class="nav-link {{ request()->routeIs('kasir.password.*') ? 'active' : '' }}" href="{{ route('kasir.password.edit') }}">Ganti Password</a>
     </aside>
 
     <main class="main">

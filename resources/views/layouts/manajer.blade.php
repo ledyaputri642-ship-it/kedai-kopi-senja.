@@ -253,6 +253,7 @@
            class="{{ request()->routeIs('laporan.index') ? 'active' : '' }}">
             Semua Laporan
         </a>
+        <a href="{{ route('manajer.password.edit') }}" class="{{ request()->routeIs('manajer.password.*') ? 'active' : '' }}">Ganti Password</a>
         <form action="{{ route('logout') }}" method="POST" class="logout-form">
             @csrf
             <button type="submit" class="logout-button">Logout</button>
@@ -264,7 +265,6 @@
             <div>
                 <h2>@yield('heading', 'Panel Manajer')</h2>
                 <p>Kelola operasional Kedai Kopi Senja</p>
-                <a href="{{ route('manajer.password.edit') }}" style="display:inline-block;margin-top:8px;color:#795548">Ganti Password</a>
             </div>
         </div>
 

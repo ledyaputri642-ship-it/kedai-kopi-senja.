@@ -10,6 +10,7 @@ use App\Http\Controllers\MenuController;
 use App\Http\Controllers\MenuManajemenController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PasswordManajerController;
+use App\Http\Controllers\PasswordAkunController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\PesananKasirController;
 use App\Http\Controllers\RiwayatPesananController;
@@ -54,6 +55,9 @@ Route::post('/register', [RegisterController::class, 'register'])
 
 // KHUSUS KASIR
 Route::middleware(['auth', 'role:kasir'])->group(function () {
+    Route::get('/kasir/menu', [MenuController::class, 'kasir'])->name('kasir.menu.index');
+    Route::get('/kasir/password', [PasswordAkunController::class, 'edit'])->name('kasir.password.edit');
+    Route::put('/kasir/password', [PasswordAkunController::class, 'update'])->name('kasir.password.update');
     Route::get('/kasir/pesanan/buat', [KasirBuatPesananController::class, 'create'])->name('kasir.pesanan.create');
     Route::post('/kasir/pesanan/buat', [KasirBuatPesananController::class, 'store'])->name('kasir.pesanan.store');
     Route::get('/kasir/pesanan', [PesananKasirController::class, 'index'])->name('kasir.pesanan.index');
@@ -68,6 +72,8 @@ Route::middleware(['auth', 'role:kasir'])->group(function () {
 
 // KHUSUS PELANGGAN
 Route::middleware(['auth', 'role:pelanggan'])->group(function () {
+    Route::get('/pelanggan/password', [PasswordAkunController::class, 'edit'])->name('pelanggan.password.edit');
+    Route::put('/pelanggan/password', [PasswordAkunController::class, 'update'])->name('pelanggan.password.update');
     Route::get('/dashboard-pelanggan', function () {
         return view('dashboard-pelanggan');
     })->name('dashboard.pelanggan');

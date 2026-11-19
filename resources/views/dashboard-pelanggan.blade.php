@@ -76,6 +76,7 @@
 
         <a href="{{ route('pesanan.riwayat') }}" class="btn-menu">Riwayat Pesanan</a>
 
+        <a href="{{ route('pelanggan.password.edit') }}" class="btn-menu">Ganti Password</a>
         <form action="{{ route('logout') }}" method="POST" class="logout-form">
             @csrf
             <button type="submit" class="btn-logout">Logout</button>
