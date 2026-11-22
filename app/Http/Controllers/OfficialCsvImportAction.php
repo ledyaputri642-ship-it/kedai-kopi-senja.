@@ -6,7 +6,7 @@ use App\Models\Bahan;
 use App\Models\KategoriMenu;
 use App\Models\Menu;
 use App\Models\Resep;
-use App\Models\StokMasuk;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -16,19 +16,15 @@ class OfficialCsvImportAction
         'biji kopi arabica' => 'biji kopi arabika',
     ];
 
-    private const STOCK_IMPORT_NOTE = 'CSV resmi: seed_stok_demo.csv';
-
     private string $sourceDirectory;
 
     /**
      * @var array<string, int>
      */
     private array $sourceRowCounts = [
-        'kategori_menu' => 0,
         'bahan' => 0,
         'menu' => 0,
         'resep' => 0,
-        'stok' => 0,
     ];
 
     public function __construct(?string $sourceDirectory = null)
@@ -38,23 +34,57 @@ class OfficialCsvImportAction
     }
 
     /**
-     * @return array<string, array{berhasil: int, dilewati: int, gagal: int}>
+     * @return array{
+     *     bahan: array{berhasil: int, dilewati: int, gagal: int},
+     *     menu: array{berhasil: int, dilewati: int, gagal: int},
+     *     resep: array{berhasil: int, dilewati: int, gagal: int},
+     *     total: array{berhasil: int, dilewati: int, gagal: int},
+     *     informasi: list<string>,
+     *     perlu_ditinjau: list<string>
+     * }
      */
-    public function handle(int $managerId): array
+    public function handle(): array
     {
         $sourceRows = $this->loadSourceRows();
-        $rows = $this->prepareRows($sourceRows);
 
-        return DB::transaction(function () use ($rows, $managerId): array {
+        return DB::transaction(function () use ($sourceRows): array {
+            $rows = $this->prepareRows($sourceRows, KategoriMenu::query()->get());
+            $inspection = $this->inspectExistingData($rows);
+
+            if ($inspection['conflicts'] !== []) {
+                throw new InvalidArgumentException(
+                    "Impor dibatalkan sebelum penulisan karena konflik identitas atau relasi:\n- "
+                    .implode("\n- ", $inspection['conflicts'])
+                );
+            }
+
             $summary = $this->emptySummary();
-            $categoryIds = $this->importCategories($rows['kategori_menu'], $summary);
-            $ingredients = $this->importIngredients($rows['bahan'], $summary);
-            $menus = $this->importMenus($rows['menu'], $categoryIds, $summary);
+            $ingredients = $this->importIngredients(
+                $rows['bahan'],
+                $inspection['ingredients'],
+                $summary
+            );
+            $menus = $this->importMenus(
+                $rows['menu'],
+                $inspection['menus'],
+                $summary
+            );
+            $review = [];
 
-            $this->importRecipes($rows['resep'], $menus, $ingredients, $summary);
-            $this->importStock($rows['stok'], $ingredients, $managerId, $summary);
+            $this->importRecipes(
+                $rows['resep'],
+                $menus,
+                $ingredients,
+                $summary,
+                $inspection['information'],
+                $review
+            );
 
-            return $this->addTotals($summary);
+            return $this->addTotals(
+                $summary,
+                $inspection['information'],
+                $review
+            );
         });
     }
 
@@ -82,7 +112,7 @@ class OfficialCsvImportAction
     {
         $summary = [];
 
-        foreach (['kategori_menu', 'bahan', 'menu', 'resep', 'stok'] as $entity) {
+        foreach (['bahan', 'menu', 'resep'] as $entity) {
             $summary[$entity] = [
                 'berhasil' => 0,
                 'dilewati' => 0,
@@ -101,15 +131,20 @@ class OfficialCsvImportAction
 
     /**
      * @param  array<string, array{berhasil: int, dilewati: int, gagal: int}>  $summary
-     * @return array<string, array{berhasil: int, dilewati: int, gagal: int}>
+     * @param  list<string>  $information
+     * @param  list<string>  $review
+     * @return array<string, mixed>
      */
-    private function addTotals(array $summary): array
+    private function addTotals(array $summary, array $information, array $review): array
     {
         foreach (array_keys($summary['total']) as $status) {
-            foreach (['kategori_menu', 'bahan', 'menu', 'resep', 'stok'] as $entity) {
+            foreach (['bahan', 'menu', 'resep'] as $entity) {
                 $summary['total'][$status] += $summary[$entity][$status];
             }
         }
+
+        $summary['informasi'] = $information;
+        $summary['perlu_ditinjau'] = $review;
 
         return $summary;
     }
@@ -144,19 +179,6 @@ class OfficialCsvImportAction
             'satuan',
         ]);
         $this->sourceRowCounts['resep'] = count($sources['resep']);
-
-        $sources['kategori_menu'] = $this->readCsv('Data_Seeder_CSV', 'master_kategori_menu.csv', [
-            'kode_kategori',
-            'nama_kategori',
-        ]);
-        $this->sourceRowCounts['kategori_menu'] = count($sources['kategori_menu']);
-
-        $sources['stok'] = $this->readCsv('Data_Seeder_CSV', 'seed_stok_demo.csv', [
-            'nama_bahan',
-            'jumlah',
-            'satuan',
-        ]);
-        $this->sourceRowCounts['stok'] = count($sources['stok']);
 
         return $sources;
     }
@@ -194,11 +216,14 @@ class OfficialCsvImportAction
             }
 
             $rows = [];
+            $rowNumber = 1;
 
             while (($values = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
                 if ($values === [null]) {
                     continue;
                 }
+
+                $rowNumber++;
 
                 if (count($values) !== count($header)) {
                     throw new InvalidArgumentException("Jumlah kolom CSV tidak valid: {$filename}.");
@@ -213,6 +238,7 @@ class OfficialCsvImportAction
                     throw new InvalidArgumentException("Baris CSV tidak dapat dibaca: {$filename}.");
                 }
 
+                $row['_baris'] = (string) $rowNumber;
                 $rows[] = $row;
             }
 
@@ -224,25 +250,22 @@ class OfficialCsvImportAction
 
     /**
      * @param  array<string, list<array<string, string>>>  $sourceRows
-     * @return array<string, list<array<string, string>>>
+     * @return array{
+     *     bahan: list<array<string, string>>,
+     *     menu: list<array<string, string>>,
+     *     resep: list<array<string, string>>
+     * }
      */
-    private function prepareRows(array $sourceRows): array
+    private function prepareRows(array $sourceRows, Collection $categories): array
     {
-        $categoryCodesByName = [];
+        $categoriesByName = [];
 
-        foreach ($sourceRows['kategori_menu'] as $row) {
-            $code = $this->requiredValue($row, 'kode_kategori', 'master_kategori_menu.csv');
-            $name = $this->requiredValue($row, 'nama_kategori', 'master_kategori_menu.csv');
-            $normalizedName = $this->normalizeName($name);
-
-            if (isset($categoryCodesByName[$normalizedName])) {
-                throw new InvalidArgumentException('Nama kategori berulang pada master_kategori_menu.csv.');
-            }
-
-            $categoryCodesByName[$normalizedName] = $code;
+        foreach ($categories as $category) {
+            $categoriesByName[$this->normalizeName($category->nama_kategori)][] = $category;
         }
 
         $ingredientsByName = [];
+        $ingredientCodes = [];
         $normalizedIngredients = [];
 
         foreach ($sourceRows['bahan'] as $row) {
@@ -259,7 +282,12 @@ class OfficialCsvImportAction
                 throw new InvalidArgumentException('Nama bahan berulang pada bahan.csv.');
             }
 
+            if (isset($ingredientCodes[$code])) {
+                throw new InvalidArgumentException('Kode bahan berulang pada bahan.csv.');
+            }
+
             $ingredientsByName[$normalizedName] = $baseUnit;
+            $ingredientCodes[$code] = true;
             $normalizedIngredients[] = [
                 'kode' => $code,
                 'nama' => $name,
@@ -270,33 +298,50 @@ class OfficialCsvImportAction
         }
 
         $menuCodes = [];
+        $menuNames = [];
         $normalizedMenus = [];
 
         foreach ($sourceRows['menu'] as $row) {
             $code = $this->requiredValue($row, 'kode', 'menu.csv');
             $name = $this->requiredValue($row, 'nama_menu', 'menu.csv');
             $categoryName = $this->requiredValue($row, 'kategori', 'menu.csv');
-            $categoryCode = $categoryCodesByName[$this->normalizeName($categoryName)] ?? null;
+            $categoryMatches = $categoriesByName[$this->normalizeName($categoryName)] ?? [];
 
-            if ($categoryCode === null) {
-                throw new InvalidArgumentException("Kategori menu tidak ada pada master_kategori_menu.csv: {$categoryName}.");
+            if (count($categoryMatches) !== 1) {
+                throw new InvalidArgumentException(
+                    "Kategori menu tidak dapat dipetakan secara unik ke kategori yang sudah ada: {$categoryName}."
+                );
             }
 
             if (isset($menuCodes[$code])) {
                 throw new InvalidArgumentException('Kode menu berulang pada menu.csv.');
             }
 
+            $normalizedName = $this->normalizeName($name);
+
+            if (isset($menuNames[$normalizedName])) {
+                throw new InvalidArgumentException('Nama menu berulang pada menu.csv.');
+            }
+
             $menuCodes[$code] = true;
+            $menuNames[$normalizedName] = true;
             $price = $this->number($row['harga_jual'] ?? '', 'harga_jual', 'menu.csv', true);
             $normalizedMenus[] = [
                 'kode' => $code,
                 'nama' => $name,
-                'kategori_kode' => $categoryCode,
+                'kategori_menu_id' => (string) $categoryMatches[0]->getKey(),
                 'harga' => $this->decimalString($price, 'harga_jual', 'menu.csv'),
             ];
         }
 
+        $menuNamesByCode = [];
+
+        foreach ($normalizedMenus as $menu) {
+            $menuNamesByCode[$menu['kode']] = $menu['nama'];
+        }
+
         $normalizedRecipes = [];
+        $recipeKeys = [];
 
         foreach ($sourceRows['resep'] as $row) {
             $menuCode = $this->requiredValue($row, 'kode_menu', 'resep.csv');
@@ -306,7 +351,9 @@ class OfficialCsvImportAction
             $quantity = $this->number($row['takaran'] ?? '', 'takaran', 'resep.csv', true);
 
             if (! isset($menuCodes[$menuCode])) {
-                throw new InvalidArgumentException("Kode menu resep tidak ditemukan pada menu.csv: {$menuCode}.");
+                throw new InvalidArgumentException(
+                    "Kode menu resep tidak ditemukan pada menu.csv pada baris {$row['_baris']}: {$menuCode}."
+                );
             }
 
             $normalizedIngredientName = $this->normalizeIngredientName($ingredientName);
@@ -315,116 +362,239 @@ class OfficialCsvImportAction
                 isset($ingredientsByName[$normalizedIngredientName])
                 && $ingredientsByName[$normalizedIngredientName] !== $baseUnit
             ) {
-                throw new InvalidArgumentException("Satuan resep tidak sesuai dengan bahan master: {$ingredientName}.");
+                throw new InvalidArgumentException(
+                    "Satuan resep tidak sesuai dengan bahan master pada baris {$row['_baris']}: {$ingredientName}."
+                );
             }
 
+            $recipeKey = $menuCode.'|'.$normalizedIngredientName;
+
+            if (isset($recipeKeys[$recipeKey])) {
+                throw new InvalidArgumentException(
+                    "Resep menu-bahan berulang pada resep.csv baris {$row['_baris']}."
+                );
+            }
+
+            $recipeKeys[$recipeKey] = true;
             $normalizedRecipes[] = [
                 'kode_menu' => $menuCode,
+                'nama_menu' => $menuNamesByCode[$menuCode],
                 'nama_bahan' => $normalizedIngredientName,
                 'jumlah' => $this->decimalString($quantity * $this->unitFactor($unit), 'takaran', 'resep.csv'),
                 'satuan' => $baseUnit,
-            ];
-        }
-
-        $normalizedStock = [];
-
-        foreach ($sourceRows['stok'] as $row) {
-            $ingredientName = $this->requiredValue($row, 'nama_bahan', 'seed_stok_demo.csv');
-            $unit = $this->requiredValue($row, 'satuan', 'seed_stok_demo.csv');
-            $baseUnit = $this->normalizeUnit($unit, 'seed_stok_demo.csv');
-            $quantity = $this->number($row['jumlah'] ?? '', 'jumlah', 'seed_stok_demo.csv', true);
-            $normalizedIngredientName = $this->normalizeIngredientName($ingredientName);
-
-            if (
-                isset($ingredientsByName[$normalizedIngredientName])
-                && $ingredientsByName[$normalizedIngredientName] !== $baseUnit
-            ) {
-                throw new InvalidArgumentException("Satuan stok tidak sesuai dengan bahan master: {$ingredientName}.");
-            }
-
-            $normalizedStock[] = [
-                'nama_bahan' => $normalizedIngredientName,
-                'jumlah' => $this->decimalString($quantity * $this->unitFactor($unit), 'jumlah', 'seed_stok_demo.csv'),
-                'satuan' => $baseUnit,
+                '_baris' => $row['_baris'],
             ];
         }
 
         return [
-            'kategori_menu' => $sourceRows['kategori_menu'],
             'bahan' => $normalizedIngredients,
             'menu' => $normalizedMenus,
             'resep' => $normalizedRecipes,
-            'stok' => $normalizedStock,
         ];
     }
 
     /**
-     * @param  list<array<string, string>>  $rows
-     * @param  array<string, array{berhasil: int, dilewati: int, gagal: int}>  $summary
-     * @return array<string, int>
+     * @param  array{bahan: list<array<string, string>>, menu: list<array<string, string>>, resep: list<array<string, string>>}  $rows
+     * @return array{
+     *     ingredients: array<string, Bahan>,
+     *     menus: array<string, Menu>,
+     *     information: list<string>,
+     *     conflicts: list<string>
+     * }
      */
-    private function importCategories(array $rows, array &$summary): array
+    private function inspectExistingData(array $rows): array
     {
-        $byCode = [];
-        $byName = [];
+        $information = [];
+        $conflicts = [];
+        $ingredientsByCode = [];
+        $ingredientsByName = [];
 
-        foreach (KategoriMenu::query()->get() as $category) {
-            $byCode[$category->kode_kategori] = $category;
-            $byName[$this->normalizeName($category->nama_kategori)] = $category;
+        foreach (Bahan::query()->get() as $ingredient) {
+            $ingredientsByCode[$ingredient->kode] = $ingredient;
+            $ingredientsByName[$this->normalizeIngredientName($ingredient->nama)][] = $ingredient;
         }
 
-        $categoryIds = [];
+        $ingredientMatches = [];
 
-        foreach ($rows as $row) {
-            $code = $row['kode_kategori'];
-            $name = $row['nama_kategori'];
-            $category = $byCode[$code] ?? $byName[$this->normalizeName($name)] ?? null;
+        foreach ($rows['bahan'] as $row) {
+            $code = $row['kode'];
+            $normalizedName = $this->normalizeIngredientName($row['nama']);
+            $nameMatches = $ingredientsByName[$normalizedName] ?? [];
+            $ingredient = $ingredientsByCode[$code] ?? null;
 
-            if ($category === null) {
-                $category = KategoriMenu::create([
-                    'kode_kategori' => $code,
-                    'nama_kategori' => $name,
-                ]);
-                $summary['kategori_menu']['berhasil']++;
-            } else {
-                $summary['kategori_menu']['dilewati']++;
+            if (count($nameMatches) > 1) {
+                $candidateCodes = implode(', ', array_map(
+                    fn (Bahan $candidate): string => $candidate->kode,
+                    $nameMatches
+                ));
+                $conflicts[] = "Nama bahan {$row['nama']} cocok dengan beberapa kode yang sudah ada: {$candidateCodes}.";
+
+                continue;
             }
 
-            $byCode[$code] = $category;
-            $byName[$this->normalizeName($name)] = $category;
-            $categoryIds[$code] = (int) $category->getKey();
+            if ($ingredient !== null) {
+                if ($this->normalizeIngredientName($ingredient->nama) !== $normalizedName) {
+                    $conflicts[] = "Kode bahan {$code} sudah digunakan untuk {$ingredient->nama}, bukan {$row['nama']}.";
+
+                    continue;
+                }
+
+                if ($ingredient->satuanDasar() !== $row['satuan']) {
+                    $conflicts[] = "Satuan dasar bahan {$code} tidak cocok dengan satuan resmi {$row['satuan']}.";
+
+                    continue;
+                }
+
+                $ingredientMatches[$code] = $ingredient;
+                $this->reportIngredientDifferences($row, $ingredient, $information);
+
+                if ($ingredient->satuan !== $row['satuan']) {
+                    $information[] = "Bahan {$row['nama']}: satuan tersimpan {$ingredient->satuan} memiliki satuan dasar yang sama; satuan tersimpan dipertahankan.";
+                }
+
+                continue;
+            }
+
+            if ($nameMatches !== []) {
+                $ingredient = $nameMatches[0];
+
+                if ($ingredient->satuanDasar() !== $row['satuan']) {
+                    $conflicts[] = "Nama bahan {$row['nama']} sudah ada dengan kode {$ingredient->kode}, tetapi satuannya tidak cocok.";
+
+                    continue;
+                }
+
+                $ingredientMatches[$code] = $ingredient;
+                $information[] = "Bahan {$row['nama']}: kode CSV {$code} berbeda dari kode tersimpan {$ingredient->kode}; data lama dipertahankan.";
+                $this->reportIngredientDifferences($row, $ingredient, $information);
+            }
         }
 
-        return $categoryIds;
+        $menusByCode = [];
+        $menusByName = [];
+
+        foreach (Menu::query()->get() as $menu) {
+            $menusByCode[$menu->kode] = $menu;
+            $menusByName[$this->normalizeName($menu->nama)][] = $menu;
+        }
+
+        $menuMatches = [];
+
+        foreach ($rows['menu'] as $row) {
+            $code = $row['kode'];
+            $normalizedName = $this->normalizeName($row['nama']);
+            $nameMatches = $menusByName[$normalizedName] ?? [];
+            $menu = $menusByCode[$code] ?? null;
+
+            if (count($nameMatches) > 1) {
+                $candidateCodes = implode(', ', array_map(
+                    fn (Menu $candidate): string => $candidate->kode,
+                    $nameMatches
+                ));
+                $conflicts[] = "Nama menu {$row['nama']} cocok dengan beberapa kode yang sudah ada: {$candidateCodes}.";
+
+                continue;
+            }
+
+            if ($menu !== null) {
+                if ($this->normalizeName($menu->nama) !== $normalizedName) {
+                    $conflicts[] = "Kode menu {$code} sudah digunakan untuk {$menu->nama}, bukan {$row['nama']}.";
+
+                    continue;
+                }
+
+                if ((int) $menu->kategori_menu_id !== (int) $row['kategori_menu_id']) {
+                    $conflicts[] = "Relasi kategori menu {$code} berbeda dari kategori pada menu.csv.";
+
+                    continue;
+                }
+
+                $menuMatches[$code] = $menu;
+                $this->reportMenuDifferences($row, $menu, $information);
+
+                continue;
+            }
+
+            if ($nameMatches !== []) {
+                $menu = $nameMatches[0];
+
+                if ((int) $menu->kategori_menu_id !== (int) $row['kategori_menu_id']) {
+                    $conflicts[] = "Nama menu {$row['nama']} sudah ada dengan kode {$menu->kode}, tetapi relasi kategorinya berbeda.";
+
+                    continue;
+                }
+
+                $menuMatches[$code] = $menu;
+                $information[] = "Menu {$row['nama']}: kode CSV {$code} berbeda dari kode tersimpan {$menu->kode}; data lama dipertahankan.";
+                $this->reportMenuDifferences($row, $menu, $information);
+            }
+        }
+
+        return [
+            'ingredients' => $ingredientMatches,
+            'menus' => $menuMatches,
+            'information' => $information,
+            'conflicts' => $conflicts,
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $row
+     * @param  list<string>  $information
+     */
+    private function reportIngredientDifferences(array $row, Bahan $ingredient, array &$information): void
+    {
+        if ($this->decimalString((float) $ingredient->harga_per_satuan, 'harga_per_satuan', 'database') !== $row['harga_per_satuan']) {
+            $information[] = "Bahan {$row['nama']}: harga CSV {$row['harga_per_satuan']}, tersimpan {$ingredient->harga_per_satuan}; harga tersimpan dipertahankan.";
+        }
+
+        if ($this->decimalString((float) $ingredient->stok, 'stok', 'database') !== $row['stok']) {
+            $information[] = "Bahan {$row['nama']}: stok CSV {$row['stok']}, tersimpan {$ingredient->stok}; stok tersimpan dipertahankan.";
+        }
+
+        if ((float) $ingredient->stok_minimum !== 0.0) {
+            $information[] = "Bahan {$row['nama']}: stok minimum tersimpan {$ingredient->stok_minimum}; nilai tersimpan dipertahankan.";
+        }
+
+        if (! $ingredient->is_active) {
+            $information[] = "Bahan {$row['nama']}: status nonaktif tersimpan dipertahankan.";
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $row
+     * @param  list<string>  $information
+     */
+    private function reportMenuDifferences(array $row, Menu $menu, array &$information): void
+    {
+        if ($this->decimalString((float) $menu->harga, 'harga', 'database') !== $row['harga']) {
+            $information[] = "Menu {$row['nama']}: harga CSV {$row['harga']}, tersimpan {$menu->harga}; harga tersimpan dipertahankan.";
+        }
+
+        if ($menu->status !== 'tersedia') {
+            $information[] = "Menu {$row['nama']}: status tersimpan {$menu->status}; status tersimpan dipertahankan.";
+        }
     }
 
     /**
      * @param  list<array<string, string>>  $rows
+     * @param  array<string, Bahan>  $existing
      * @param  array<string, array{berhasil: int, dilewati: int, gagal: int}>  $summary
      * @return array<string, Bahan>
      */
-    private function importIngredients(array $rows, array &$summary): array
+    private function importIngredients(array $rows, array $existing, array &$summary): array
     {
-        $byCode = [];
-        $byName = [];
-
-        foreach (Bahan::query()->get() as $ingredient) {
-            $byCode[$ingredient->kode] = $ingredient;
-            $byName[$this->normalizeIngredientName($ingredient->nama)] = $ingredient;
-        }
-
         $ingredients = [];
 
         foreach ($rows as $row) {
             $code = $row['kode'];
-            $name = $row['nama'];
-            $normalizedName = $this->normalizeIngredientName($name);
-            $ingredient = $byCode[$code] ?? $byName[$normalizedName] ?? null;
+            $normalizedName = $this->normalizeIngredientName($row['nama']);
+            $ingredient = $existing[$code] ?? null;
 
             if ($ingredient === null) {
                 $ingredient = Bahan::create([
                     'kode' => $code,
-                    'nama' => $name,
+                    'nama' => $row['nama'],
                     'satuan' => $row['satuan'],
                     'stok' => $row['stok'],
                     'stok_minimum' => 0,
@@ -435,8 +605,6 @@ class OfficialCsvImportAction
                 $summary['bahan']['dilewati']++;
             }
 
-            $byCode[$code] = $ingredient;
-            $byName[$normalizedName] = $ingredient;
             $ingredients[$normalizedName] = $ingredient;
         }
 
@@ -445,44 +613,23 @@ class OfficialCsvImportAction
 
     /**
      * @param  list<array<string, string>>  $rows
-     * @param  array<string, int>  $categoryIds
+     * @param  array<string, Menu>  $existing
      * @param  array<string, array{berhasil: int, dilewati: int, gagal: int}>  $summary
-     * @return array<string, array{menu: Menu, allow_recipes: bool}>
+     * @return array<string, Menu>
      */
-    private function importMenus(array $rows, array $categoryIds, array &$summary): array
+    private function importMenus(array $rows, array $existing, array &$summary): array
     {
-        $byCode = [];
-        $byName = [];
-
-        foreach (Menu::query()->get() as $menu) {
-            $byCode[$menu->kode] = $menu;
-            $byName[$this->normalizeName($menu->nama)] = $menu;
-        }
-
         $menus = [];
 
         foreach ($rows as $row) {
             $code = $row['kode'];
-            $normalizedName = $this->normalizeName($row['nama']);
-            $menu = $byCode[$code] ?? null;
-            $allowRecipeImport = true;
+            $menu = $existing[$code] ?? null;
 
             if ($menu === null) {
-                $menu = $byName[$normalizedName] ?? null;
-                $allowRecipeImport = $menu === null;
-            }
-
-            if ($menu === null) {
-                $categoryId = $categoryIds[$row['kategori_kode']] ?? null;
-
-                if ($categoryId === null) {
-                    throw new InvalidArgumentException('Kategori menu tidak dapat dipetakan ke master kategori.');
-                }
-
                 $menu = Menu::create([
                     'kode' => $code,
                     'nama' => $row['nama'],
-                    'kategori_menu_id' => $categoryId,
+                    'kategori_menu_id' => (int) $row['kategori_menu_id'],
                     'harga' => $row['harga'],
                     'status' => 'tersedia',
                 ]);
@@ -491,12 +638,7 @@ class OfficialCsvImportAction
                 $summary['menu']['dilewati']++;
             }
 
-            $byCode[$code] = $menu;
-            $byName[$normalizedName] = $menu;
-            $menus[$code] = [
-                'menu' => $menu,
-                'allow_recipes' => $allowRecipeImport,
-            ];
+            $menus[$code] = $menu;
         }
 
         return $menus;
@@ -504,102 +646,64 @@ class OfficialCsvImportAction
 
     /**
      * @param  list<array<string, string>>  $rows
-     * @param  array<string, array{menu: Menu, allow_recipes: bool}>  $menus
+     * @param  array<string, Menu>  $menus
      * @param  array<string, Bahan>  $ingredients
      * @param  array<string, array{berhasil: int, dilewati: int, gagal: int}>  $summary
+     * @param  list<string>  $information
+     * @param  list<string>  $review
      */
-    private function importRecipes(array $rows, array $menus, array $ingredients, array &$summary): void
-    {
+    private function importRecipes(
+        array $rows,
+        array $menus,
+        array $ingredients,
+        array &$summary,
+        array &$information,
+        array &$review
+    ): void {
         foreach ($rows as $row) {
-            $menuEntry = $menus[$row['kode_menu']] ?? null;
+            $menu = $menus[$row['kode_menu']] ?? null;
 
-            if ($menuEntry === null) {
+            if ($menu === null) {
                 throw new InvalidArgumentException("Menu resep tidak dapat dipetakan: {$row['kode_menu']}.");
-            }
-
-            if (! $menuEntry['allow_recipes']) {
-                $summary['resep']['dilewati']++;
-
-                continue;
             }
 
             $ingredient = $ingredients[$row['nama_bahan']] ?? null;
 
             if ($ingredient === null) {
                 $summary['resep']['dilewati']++;
+                $review[] = "resep.csv baris {$row['_baris']}: menu {$row['nama_menu']} ({$row['kode_menu']}), bahan {$row['nama_bahan']} tidak terdaftar di bahan.csv; baris dilewati.";
 
                 continue;
             }
 
             if ($ingredient->satuanDasar() !== $row['satuan']) {
                 $summary['resep']['dilewati']++;
+                $review[] = "resep.csv baris {$row['_baris']}: menu {$row['nama_menu']}, bahan {$row['nama_bahan']} memiliki satuan resep yang tidak cocok; baris dilewati.";
 
                 continue;
             }
 
-            $exists = Resep::query()
-                ->where('menu_id', $menuEntry['menu']->getKey())
+            $existingRecipe = Resep::query()
+                ->where('menu_id', $menu->getKey())
                 ->where('bahan_id', $ingredient->getKey())
-                ->exists();
+                ->first();
 
-            if ($exists) {
+            if ($existingRecipe !== null) {
                 $summary['resep']['dilewati']++;
+
+                if ($this->decimalString((float) $existingRecipe->jumlah, 'jumlah', 'database') !== $row['jumlah']) {
+                    $information[] = "Resep {$menu->nama} / {$ingredient->nama}: takaran CSV {$row['jumlah']}, tersimpan {$existingRecipe->jumlah}; resep tersimpan dipertahankan.";
+                }
 
                 continue;
             }
 
             Resep::create([
-                'menu_id' => $menuEntry['menu']->getKey(),
+                'menu_id' => $menu->getKey(),
                 'bahan_id' => $ingredient->getKey(),
                 'jumlah' => $row['jumlah'],
             ]);
             $summary['resep']['berhasil']++;
-        }
-    }
-
-    /**
-     * @param  list<array<string, string>>  $rows
-     * @param  array<string, Bahan>  $ingredients
-     * @param  array<string, array{berhasil: int, dilewati: int, gagal: int}>  $summary
-     */
-    private function importStock(array $rows, array $ingredients, int $managerId, array &$summary): void
-    {
-        foreach ($rows as $row) {
-            $ingredient = $ingredients[$row['nama_bahan']] ?? null;
-
-            if ($ingredient === null || $ingredient->satuan !== $row['satuan']) {
-                $summary['stok']['dilewati']++;
-
-                continue;
-            }
-
-            $exists = StokMasuk::query()
-                ->where('bahan_id', $ingredient->getKey())
-                ->where('jumlah', $row['jumlah'])
-                ->where('keterangan', self::STOCK_IMPORT_NOTE)
-                ->exists();
-
-            if ($exists) {
-                $summary['stok']['dilewati']++;
-
-                continue;
-            }
-
-            StokMasuk::create([
-                'bahan_id' => $ingredient->getKey(),
-                'user_id' => $managerId,
-                'jumlah' => $row['jumlah'],
-                'tanggal' => now()->toDateString(),
-                'keterangan' => self::STOCK_IMPORT_NOTE,
-            ]);
-
-            $ingredient->stok = $this->decimalString(
-                (float) $ingredient->stok + (float) $row['jumlah'],
-                'stok',
-                'seed_stok_demo.csv'
-            );
-            $ingredient->save();
-            $summary['stok']['berhasil']++;
         }
     }
 

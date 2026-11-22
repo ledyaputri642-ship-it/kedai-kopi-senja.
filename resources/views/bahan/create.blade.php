@@ -1,4 +1,3 @@
-
 @extends('layouts.manajer')
 
 @section('content')
@@ -28,6 +27,22 @@
                 @enderror
             </div>
 
+            <div style="margin-bottom:18px; padding:15px; background:#fff8e9; border:2px solid #c99a54; border-radius:8px;">
+                <label style="font-weight:bold; color:#493329;">
+                    Stok Awal (Persediaan Saat Ini)
+                </label>
+                <input type="number" name="stok" value="{{ old('stok', 0) }}"
+                    min="0" step="0.01" required
+                    style="display:block; width:100%; padding:10px; margin-top:8px; box-sizing:border-box; border:1px solid #c99a54; border-radius:5px;">
+                <small style="display:block; margin-top:7px; color:#765b36;">
+                    Isi jumlah persediaan yang tersedia saat bahan pertama kali didaftarkan.
+                    Untuk penambahan stok berikutnya, gunakan menu Stok Masuk.
+                </small>
+                @error('stok')
+                    <small style="color:red;">{{ $message }}</small>
+                @enderror
+            </div>
+
             <div style="margin-bottom:15px;">
                 <label>Satuan</label>
                 <select name="satuan" required
@@ -38,16 +53,6 @@
                     <option value="pcs" {{ old('satuan') == 'pcs' ? 'selected' : '' }}>Pcs</option>
                 </select>
                 @error('satuan')
-                    <small style="color:red;">{{ $message }}</small>
-                @enderror
-            </div>
-
-            <div style="margin-bottom:15px;">
-                <label>Stok Awal</label>
-                <input type="number" name="stok" value="{{ old('stok', 0) }}"
-                    min="0" step="0.01" required
-                    style="display:block; width:100%; padding:9px; margin-top:6px;">
-                @error('stok')
                     <small style="color:red;">{{ $message }}</small>
                 @enderror
             </div>

@@ -35,11 +35,11 @@ class StokMasukController extends Controller
         ]);
 
         DB::transaction(function () use ($data) {
-            $bahan = Bahan::where('id', $data['bahan_id'])
+            $bahan = Bahan::whereKey($data['bahan_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            StokMasuk::create([
+            $stokMasuk = StokMasuk::create([
                 'bahan_id' => $bahan->id,
                 'user_id' => auth()->id(),
                 'jumlah' => $data['jumlah'],
@@ -47,8 +47,17 @@ class StokMasukController extends Controller
                 'keterangan' => $data['keterangan'] ?? null,
             ]);
 
-            $bahan->stok += $data['jumlah'];
-            $bahan->save();
+            if (! $stokMasuk->exists) {
+                throw new \RuntimeException('Catatan stok masuk gagal disimpan.');
+            }
+
+            $berhasil = DB::table('bahan')
+                ->where('id', $bahan->id)
+                ->increment('stok', $data['jumlah']);
+
+            if (! $berhasil) {
+                throw new \RuntimeException('Stok bahan gagal diperbarui.');
+            }
         });
 
         return redirect()

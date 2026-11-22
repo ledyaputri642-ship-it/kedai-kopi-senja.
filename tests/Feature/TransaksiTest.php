@@ -9,6 +9,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
+    expect(config('database.default'))->toBe('sqlite');
+    expect(config('database.connections.sqlite.database'))->toBe(':memory:');
+    expect(config('database.connections.sqlite.url'))->toBeEmpty();
+    expect(DB::connection()->getDriverName())->toBe('sqlite');
+    expect(DB::connection()->getDatabaseName())->toBe(':memory:');
+
     Schema::dropIfExists('pembayaran');
     Schema::dropIfExists('detail_pesanan');
     Schema::dropIfExists('pesanan');

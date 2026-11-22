@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Http\Controllers\OfficialCsvImportAction;
-use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -11,25 +10,14 @@ use InvalidArgumentException;
 
 class ImportOfficialCsv extends Command
 {
-    protected $signature = 'ukk:import-csv {manager_email : Email akun Manajer yang mencatat stok impor}';
+    protected $signature = 'ukk:import-csv';
 
     protected $description = 'Impor data awal resmi UKK Varian C melalui terminal';
 
     public function handle(OfficialCsvImportAction $import): int
     {
-        $manager = User::query()
-            ->where('email', $this->argument('manager_email'))
-            ->where('role', 'manajer')
-            ->first();
-
-        if ($manager === null) {
-            $this->error('Email harus terdaftar sebagai akun Manajer.');
-
-            return self::FAILURE;
-        }
-
         try {
-            $summary = $import->handle((int) $manager->getKey());
+            $summary = $import->handle();
         } catch (InvalidArgumentException $exception) {
             $this->error($exception->getMessage());
             $this->displaySummary($import->failureSummary());
@@ -46,25 +34,24 @@ class ImportOfficialCsv extends Command
             return self::FAILURE;
         }
 
-        $this->info('Impor CSV resmi berhasil diproses.');
+        $this->info('Impor tiga CSV resmi berhasil diproses.');
         $this->displaySummary($summary);
+        $this->displayDetails($summary);
 
         return self::SUCCESS;
     }
 
     /**
-     * @param  array<string, array{berhasil: int, dilewati: int, gagal: int}>  $summary
+     * @param  array<string, mixed>  $summary
      */
     private function displaySummary(array $summary): void
     {
         $rows = [];
 
         foreach ([
-            'kategori_menu' => 'Kategori Menu',
             'bahan' => 'Bahan',
             'menu' => 'Menu',
             'resep' => 'Komposisi Resep',
-            'stok' => 'Stok Demo',
             'total' => 'Total',
         ] as $key => $label) {
             $rows[] = [
@@ -76,5 +63,19 @@ class ImportOfficialCsv extends Command
         }
 
         $this->table(['Jenis Data', 'Berhasil', 'Dilewati', 'Gagal'], $rows);
+    }
+
+    /**
+     * @param  array<string, mixed>  $summary
+     */
+    private function displayDetails(array $summary): void
+    {
+        foreach ($summary['informasi'] ?? [] as $information) {
+            $this->line("Informasi: {$information}");
+        }
+
+        foreach ($summary['perlu_ditinjau'] ?? [] as $review) {
+            $this->warn($review);
+        }
     }
 }
