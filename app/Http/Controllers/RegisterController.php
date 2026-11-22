@@ -13,7 +13,7 @@ class RegisterController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
-            'no_hp' => 'required|string|max:20',
+            'no_hp' => 'required|string|max:20|unique:users,no_hp',
             'password' => 'required|min:8|confirmed',
         ]);
 

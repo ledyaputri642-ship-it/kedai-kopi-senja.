@@ -1,134 +1,249 @@
 # Kedai Kopi Senja
 
+Aplikasi Sistem Informasi Manajemen Kafe untuk memenuhi Uji Kompetensi Keahlian (UKK) Rekayasa Perangkat Lunak Tahun Ajaran 2026/2027, Soal 3 Varian C – Kafe.
+
 ## 1. Ringkasan Proyek
 
-Kedai Kopi Senja adalah aplikasi pengelolaan kafe yang dibuat untuk memenuhi tugas UKK RPL 2026/2027 Varian C. Sistem ini dikembangkan menggunakan Laravel untuk membantu proses pengelolaan data bahan, menu, resep, stok, pesanan, dan pembayaran.
+Kedai Kopi Senja merupakan aplikasi berbasis web untuk membantu pengelolaan operasional kafe, mulai dari pengelolaan bahan, menu, resep, persediaan, pesanan, pembayaran, hingga laporan.
+
+Aplikasi dikembangkan menggunakan Laravel dan MySQL dengan menerapkan aturan bisnis sesuai kebutuhan pada Modul UKK Varian C.
 
 ## 2. Teknologi yang Digunakan
 
 - PHP 8.2
-- Laravel
+- Laravel 12
 - MySQL
 - HTML, CSS, dan JavaScript
+- Node.js dan npm
 - Git dan GitHub
 
-## 3. Cara Menjalankan Proyek
+## 3. Fitur Aplikasi
 
-1. Clone atau download repository.
-2. Masuk ke folder proyek.
-3. Pasang dependency PHP dan frontend:
+### A. Autentikasi dan Hak Akses
+- Login dan logout.
+- Registrasi pelanggan.
+- Reset password pelanggan.
+- Pembagian akses berdasarkan peran pengguna.
+
+### B. Pengelolaan Data oleh Manajer
+- Dashboard Manajer.
+- Pengelolaan data bahan.
+- Pengelolaan kategori menu.
+- Pengelolaan data menu.
+- Pengelolaan resep dan komposisi bahan.
+- Pengelolaan stok masuk.
+- Pemantauan stok bahan.
+- Laporan bahan menipis.
+- Laporan penjualan.
+- Laporan margin.
+
+### C. Transaksi oleh Kasir
+- Melihat daftar menu.
+- Membuat pesanan.
+- Melihat daftar dan detail pesanan.
+- Memproses dan menyelesaikan pesanan.
+- Membatalkan pesanan sesuai aturan status.
+- Melihat rincian pembayaran.
+- Mencetak struk pesanan.
+
+### D. Fitur Pelanggan
+- Melihat menu.
+- Membuat pesanan mandiri melalui aplikasi web.
+- Melihat riwayat dan status pesanan.
+
+### E. Integrasi API
+- Supplier API untuk memperoleh informasi harga bahan.
+- Customer API sebagai backend pendukung aplikasi pelanggan Android yang direncanakan.
+
+### F. Import Data
+- Import bahan, menu, dan resep menggunakan CSV resmi Varian C.
+- Normalisasi satuan dan nama bahan.
+- Penanganan bahan yang tidak ditemukan pada master data.
+
+## 4. Struktur Database
+
+Tabel utama yang digunakan dalam aplikasi:
+
+| No. | Nama Tabel | Keterangan |
+|---|---|---|
+| 1 | users | Data pengguna |
+| 2 | kategori_menu | Kategori menu |
+| 3 | bahan | Data bahan |
+| 4 | menu | Data menu |
+| 5 | resep | Komposisi bahan menu |
+| 6 | stok_masuk | Riwayat penambahan stok |
+| 7 | pesanan | Data transaksi pesanan |
+| 8 | detail_pesanan | Rincian menu dalam pesanan |
+| 9 | pembayaran | Data pembayaran |
+| 10 | penggunaan_bahan_pesanan | Catatan penggunaan bahan pada pesanan |
+
+Laravel juga menggunakan tabel pendukung seperti `cache`, `jobs`, dan `migrations`.
+
+## 5. Aturan Bisnis Utama
+
+1. Menu hanya dapat dipesan jika memiliki resep aktif.
+2. Sistem memvalidasi ketersediaan bahan sebelum menerima pesanan.
+3. Stok bahan dikurangi berdasarkan komposisi resep dan jumlah pesanan.
+4. Pesanan ditolak apabila stok bahan tidak mencukupi.
+5. Menu dapat ditandai habis apabila bahan tidak mencukupi untuk satu porsi.
+6. Status pesanan mengikuti urutan Baru, Diproses, dan Selesai.
+7. Pembatalan pesanan hanya dapat dilakukan oleh Kasir ketika status masih Baru.
+8. Stok bahan dikembalikan ketika pesanan berhasil dibatalkan.
+9. Service charge sebesar 5% dari subtotal.
+10. Pajak sebesar 10% dari subtotal ditambah service charge.
+11. Perhitungan transaksi menggunakan nilai harga yang tersimpan pada pesanan.
+
+## 6. Cara Menjalankan Proyek
+
+### Persiapan
+
+Pastikan PHP, Composer, Node.js, npm, dan MySQL sudah terpasang.
+
+Clone repository:
+
+```bash
+git clone URL_REPOSITORY
+```
+
+Masuk ke folder proyek:
+
+```bash
+cd kedai-kopi-senja
+```
+
+Pasang dependency:
 
 ```bash
 composer install
 npm install
 ```
 
-4. Salin `.env.example` menjadi `.env`, lalu atur konfigurasi database.
-5. Siapkan aplikasi dan database:
+Salin file konfigurasi:
+
+```bash
+cp .env.example .env
+```
+
+Sesuaikan konfigurasi database pada file `.env`, kemudian jalankan:
 
 ```bash
 php artisan key:generate
 php artisan migrate
 ```
 
-6. Pastikan kategori master `DRINK / Minuman` dan `FOOD / Makanan` tersedia di tabel `kategori_menu` sesuai data pendukung `master_kategori_menu.csv`. Jika database baru, jalankan aplikasi untuk menambahkan keduanya melalui fitur manajemen kategori sebelum menjalankan import dari terminal.
-7. Jalankan impor CSV dan seeder demo sesuai urutan pada bagian [Import CSV Resmi Varian C](#9-import-csv-resmi-varian-c).
-8. Jalankan aplikasi:
+### Menyiapkan Data Master dan CSV
 
-```bash
-php artisan serve
-```
+Sebelum import CSV, pastikan kategori `DRINK / Minuman` dan `FOOD / Makanan` tersedia pada tabel `kategori_menu`.
 
-Untuk aset frontend selama pengembangan, jalankan `npm run dev` di terminal terpisah.
+File `master_kategori_menu.csv` berada di folder `Data_Seeder_CSV` dan digunakan sebagai acuan data kategori.
 
-## 4. Struktur Database
-
-Tabel yang telah disiapkan:
-
-| No. | Tabel |
-|---|---|
-| 1 | users |
-| 2 | cache |
-| 3 | jobs |
-| 4 | bahan |
-| 5 | menu |
-| 6 | resep |
-| 7 | stok_masuk |
-| 8 | pesanan |
-| 9 | detail_pesanan |
-| 10 | pembayaran |
-
-## 5. Riwayat Progres Pengerjaan
-
-### 15 November 2026 – Pembuatan Database
-
-**Status:** Migration berhasil dijalankan.
-
-Struktur database telah dibuat menggunakan Laravel Migration. Seluruh migration yang tercantum pada `php artisan migrate:status` berstatus `Ran`, sehingga tidak ada migration yang tertunda.
-
-Perintah yang digunakan:
-
-```bash
-php artisan make:migration
-php artisan migrate
-php artisan migrate:status
-```
-
-## 6. Fitur yang Akan Dikembangkan
-
-- Pengelolaan data bahan.
-- Pengelolaan data menu.
-- Pengelolaan resep.
-- Pengelolaan stok masuk.
-- Pengelolaan pesanan.
-- Pengelolaan pembayaran.
-- Laporan sesuai kebutuhan modul UKK.
-
-## 7. Penggunaan AI
-
-AI digunakan sebagai alat bantu referensi untuk memahami materi, mempelajari sintaks Laravel, dan membantu menganalisis kesalahan selama proses pengerjaan. Keputusan dan pemahaman implementasi tetap dipelajari dan diperiksa oleh pengembang.
-
-## 8. Catatan
-
-Dokumentasi ini akan diperbarui mengikuti perkembangan pengerjaan proyek Kedai Kopi Senja.
-
-## 9. Import CSV Resmi Varian C
-
-Setelah migration dan sebelum import, pastikan kategori `DRINK / Minuman` dan `FOOD / Makanan` sudah tersedia di tabel `kategori_menu`; bila belum, tambahkan melalui fitur manajemen kategori. `master_kategori_menu.csv` berada di folder `Data_Seeder_CSV` dan berfungsi sebagai data pendukung/acuan pemetaan kategori menu; file tersebut bukan salah satu dari tiga CSV yang diimpor oleh command.
-
-Import dijalankan secara manual melalui terminal:
+Jalankan import data resmi:
 
 ```bash
 php artisan ukk:import-csv
 ```
 
-Command tersebut membaca tiga file di `Data_Awal`: `bahan.csv`, `menu.csv`, dan `resep.csv`. Data bahan, menu, dan resep ditulis dalam satu transaksi; kegagalan database membatalkan seluruh perubahan. Import tidak meminta email Manajer dan tidak membuat catatan pergerakan stok.
+Command membaca tiga file pada folder `Data_Awal`:
 
-Import mempertahankan record yang sudah ada dan tidak mengganti nilai atau menghapus data. Identitas dicocokkan berdasarkan kode dan nama yang dinormalisasi; nama yang sama dengan kode berbeda dapat dipetakan ke record lama, sedangkan konflik kode/nama atau kategori membatalkan import sebelum penulisan. Perbedaan pada data nonidentitas seperti stok, harga, status, dan takaran resep dipertahankan dan dilaporkan. Komposisi resep yang sudah ada dilewati.
+- `bahan.csv`
+- `menu.csv`
+- `resep.csv`
 
-Satuan bahan dan takaran resep dinormalisasi sebagai berikut:
-
-- `kg` menjadi `g`, dan nilai stok/takaran dikalikan 1.000.
-- `liter` menjadi `ml`, dan nilai stok/takaran dikalikan 1.000.
-- `g`, `ml`, dan `pcs` tetap memakai satuan asal; `pcs` tidak dikonversi.
-- Harga per satuan dari bahan bersatuan `kg` atau `liter` dibagi 1.000. Harga untuk `g`, `ml`, dan `pcs` tetap.
-
-Pencocokan nama bahan resep mengabaikan kapitalisasi dan merapatkan spasi. Alias typo `Biji kopi arabica` dipetakan ke bahan master `Biji kopi arabika`. Jika bahan resep tidak ditemukan di master bahan, baris resep dilewati dan dilaporkan; bahan baru tidak dibuat otomatis. CSV resmi memuat contoh bahan tak dikenal `Susu oat` dan `Sirup vanila`.
-
-Setelah import berhasil, seeder demo dapat dijalankan secara terpisah untuk menetapkan stok `Susu UHT` (`BHN-003`) menjadi **300 ml**:
+Setelah import, seeder stok demo dapat dijalankan secara terpisah jika diperlukan:
 
 ```bash
 php artisan db:seed --class="Database\Seeders\SetDemoSusuUhtStockSeeder"
 ```
 
-Seeder ini menetapkan saldo stok, bukan membuat transaksi stok masuk. Import maupun seeder tidak dijalankan otomatis saat aplikasi dibuka; jalankan setiap perintah secara eksplisit bila diperlukan.
+Seeder tersebut menetapkan stok Susu UHT (`BHN-003`) menjadi 300 ml, bukan membuat transaksi stok masuk.
 
-## 10. Automated Test
+### Menjalankan Aplikasi
 
-Jalankan automated test dengan:
+Jalankan server Laravel:
 
 ```bash
-php artisan test
+php artisan serve
 ```
 
-Konfigurasi PHPUnit memakai SQLite in-memory (`:memory:`). Test import dan transaksi memeriksa koneksi efektif sebelum menyiapkan tabel, sehingga test berhenti bila koneksi bukan SQLite in-memory.
+Untuk pengembangan frontend, jalankan pada terminal terpisah:
+
+```bash
+npm run dev
+```
+
+Untuk membangun aset frontend:
+
+```bash
+npm run build
+```
+
+## 7. Import CSV Resmi Varian C
+
+Import CSV dilakukan secara manual melalui terminal menggunakan:
+
+```bash
+php artisan ukk:import-csv
+```
+
+Import bahan, menu, dan resep diproses dalam satu transaksi database. Apabila terjadi kegagalan database, perubahan dalam transaksi dibatalkan.
+
+Ketentuan import:
+
+- Data yang sudah ada tidak otomatis dihapus.
+- Nilai data yang sudah ada tidak otomatis ditimpa.
+- Pencocokan identitas menggunakan kode dan nama yang dinormalisasi.
+- Konflik kode, nama, atau kategori dapat membatalkan import.
+- Perbedaan data nonidentitas seperti stok, harga, status, dan takaran resep dipertahankan dan dilaporkan.
+- Komposisi resep yang sudah tersedia akan dilewati.
+- Bahan yang tidak ditemukan pada master bahan tidak dibuat otomatis.
+
+### Normalisasi Satuan
+
+| Satuan Asal | Satuan Hasil | Konversi |
+|---|---|---|
+| kg | g | Dikalikan 1.000 |
+| liter | ml | Dikalikan 1.000 |
+| g | g | Tetap |
+| ml | ml | Tetap |
+| pcs | pcs | Tetap |
+
+Harga per satuan untuk bahan dengan satuan kg atau liter dibagi 1.000 agar sesuai dengan satuan dasar.
+
+Pencocokan nama bahan mengabaikan kapitalisasi dan merapatkan spasi. Alias typo `Biji kopi arabica` dipetakan ke `Biji kopi arabika`.
+
+Baris resep dengan bahan yang tidak ditemukan akan dilewati dan dilaporkan. CSV resmi memiliki contoh bahan yang tidak tersedia pada master bahan, yaitu `Susu oat` dan `Sirup vanila`.
+
+## 8. Integrasi API
+
+### Supplier API
+
+Supplier API digunakan untuk mengambil informasi harga bahan dari layanan pemasok.
+
+Informasi yang disediakan meliputi:
+
+- Kode dan nama bahan.
+- Harga berdasarkan satuan dasar.
+- Tanggal pembaruan harga.
+
+Endpoint:
+
+```http
+GET /harga-bahan
+```
+
+Autentikasi menggunakan header:
+
+```http
+X-API-Key: API_KEY
+```
+
+API key disimpan pada konfigurasi lingkungan `.env` dan tidak boleh ditulis langsung di dalam kode atau dibagikan ke publik.
+
+Jika layanan pemasok tidak tersedia, sistem menggunakan harga terakhir yang tersimpan beserta tanggal pembaruannya.
+
+### Customer API
+
+Customer API disiapkan sebagai backend untuk mendukung pengembangan aplikasi pelanggan Android, termasuk kebutuhan registrasi, login, pemesanan, dan informasi status pesanan.
+
+Pengembangan aplikasi Android (APK) merupakan pekerjaan lanjutan yang belum menjadi fokus pengerjaan aplikasi web ini.
+

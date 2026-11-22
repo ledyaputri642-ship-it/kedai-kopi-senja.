@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\PerbaruiKetersediaanMenu;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -97,9 +99,9 @@ class PesananKasirController extends Controller
             ->with('success', 'Status pesanan berhasil diperbarui.');
     }
 
-    public function cancel($id)
+    public function cancel(PerbaruiKetersediaanMenu $ketersediaanMenu, int $id): RedirectResponse
     {
-        DB::transaction(function () use ($id) {
+        DB::transaction(function () use ($id, $ketersediaanMenu): void {
             $pesanan = DB::table('pesanan')
                 ->where('id', $id)
                 ->lockForUpdate()
@@ -113,52 +115,43 @@ class PesananKasirController extends Controller
                 ]);
             }
 
-            $detail = DB::table('detail_pesanan')
+            $penggunaanBahan = DB::table('penggunaan_bahan_pesanan')
                 ->where('pesanan_id', $id)
+                ->orderBy('bahan_id')
+                ->lockForUpdate()
                 ->get();
 
-            $kebutuhan = [];
-
-            foreach ($detail as $item) {
-                $resep = DB::table('resep')
-                    ->where('menu_id', $item->menu_id)
-                    ->get();
-
-                if ($resep->isEmpty()) {
-                    throw ValidationException::withMessages([
-                        'pesanan' => 'Resep menu tidak ditemukan. Pengembalian stok perlu diperiksa manual.',
-                    ]);
-                }
-
-                foreach ($resep as $bahan) {
-                    $kebutuhan[$bahan->bahan_id] =
-                        ($kebutuhan[$bahan->bahan_id] ?? 0)
-                        + ((float) $bahan->jumlah * (float) $item->jumlah);
-                }
+            if ($penggunaanBahan->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Catatan pemakaian bahan tidak ditemukan. Pembatalan otomatis dihentikan agar stok tidak salah; periksa pesanan secara manual.',
+                ]);
             }
 
             $bahan = DB::table('bahan')
-                ->whereIn('id', array_keys($kebutuhan))
+                ->whereIn('id', $penggunaanBahan->pluck('bahan_id'))
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
 
-            foreach ($kebutuhan as $bahanId => $jumlah) {
-                if (! isset($bahan[$bahanId])) {
+            foreach ($penggunaanBahan as $penggunaan) {
+                if (! $bahan->has($penggunaan->bahan_id)) {
                     throw ValidationException::withMessages([
                         'pesanan' => 'Data bahan tidak lengkap. Pengembalian stok perlu diperiksa manual.',
                     ]);
                 }
 
                 DB::table('bahan')
-                    ->where('id', $bahanId)
-                    ->increment('stok', $jumlah);
+                    ->where('id', $penggunaan->bahan_id)
+                    ->increment('stok', $penggunaan->jumlah);
             }
 
             DB::table('pesanan')->where('id', $id)->update([
                 'status' => 'dibatalkan',
                 'updated_at' => now(),
             ]);
+
+            $ketersediaanMenu->handle();
         });
 
         return redirect()->route('kasir.pesanan.index')

@@ -6,9 +6,16 @@ use App\Models\Menu;
 use App\Models\Resep;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
+    expect(config('database.default'))->toBe('sqlite');
+    expect(config('database.connections.sqlite.database'))->toBe(':memory:');
+    expect(config('database.connections.sqlite.url'))->toBeEmpty();
+    expect(DB::connection()->getDriverName())->toBe('sqlite');
+    expect(DB::connection()->getDatabaseName())->toBe(':memory:');
+
     Schema::dropIfExists('pesanan');
     Schema::dropIfExists('resep');
     Schema::dropIfExists('bahan');
@@ -39,7 +46,8 @@ beforeEach(function () {
         $table->text('deskripsi')->nullable();
         $table->decimal('harga', 12, 2);
         $table->string('gambar')->nullable();
-        $table->string('status');
+        $table->boolean('is_active')->default(true);
+        $table->string('status')->default('tersedia');
         $table->foreignId('kategori_menu_id')
             ->nullable()
             ->constrained('kategori_menu')
@@ -114,7 +122,7 @@ it('creates a menu with a category from the official master', function () {
             'nama' => 'Menu Buatan Uji',
             'kategori_menu_id' => $kategoriMenu->id,
             'harga' => 25000,
-            'status' => 'tersedia',
+            'is_active' => true,
         ]);
 
     $response->assertRedirect(route('data-menu.index'));
@@ -123,6 +131,7 @@ it('creates a menu with a category from the official master', function () {
         'nama' => 'Menu Buatan Uji',
         'kategori_menu_id' => $kategoriMenu->id,
         'harga' => 25000,
+        'is_active' => true,
         'status' => 'tersedia',
     ]);
 });
@@ -143,7 +152,7 @@ it('updates menu details and deactivates the menu without deleting it', function
 
     $formResponse->assertOk()
         ->assertSee('Menu Lama Uji')
-        ->assertSee('Nonaktif (habis)');
+        ->assertSee('Nonaktif manual');
 
     $response = $this->actingAs(new User(['role' => 'manajer']))
         ->put(route('data-menu.update', $menu), [
@@ -151,7 +160,7 @@ it('updates menu details and deactivates the menu without deleting it', function
             'nama' => 'Menu Diperbarui Uji',
             'kategori_menu_id' => $kategoriFood->id,
             'harga' => 27000,
-            'status' => 'habis',
+            'is_active' => false,
         ]);
 
     $response->assertRedirect(route('data-menu.index'));
@@ -160,7 +169,8 @@ it('updates menu details and deactivates the menu without deleting it', function
         'nama' => 'Menu Diperbarui Uji',
         'kategori_menu_id' => $kategoriFood->id,
         'harga' => 27000,
-        'status' => 'habis',
+        'is_active' => false,
+        'status' => 'tersedia',
     ]);
     $this->assertModelExists($menu);
 });
@@ -182,7 +192,7 @@ it('does not expose a menu deletion endpoint', function () {
     $this->assertModelExists($menu);
 });
 
-it('requires menu code, name, category, price, and status', function () {
+it('requires menu code, name, category, price, and manual activation state', function () {
     $response = $this->actingAs(new User(['role' => 'manajer']))
         ->from(route('data-menu.create'))
         ->post(route('data-menu.store'), []);
@@ -192,7 +202,7 @@ it('requires menu code, name, category, price, and status', function () {
         'nama',
         'kategori_menu_id',
         'harga',
-        'status',
+        'is_active',
     ]);
     $this->assertDatabaseCount('menu', 0);
 });
@@ -214,7 +224,7 @@ it('rejects duplicate menu codes', function () {
             'nama' => 'Menu Duplikat Uji',
             'kategori_menu_id' => $kategoriMenu->id,
             'harga' => 20000,
-            'status' => 'tersedia',
+            'is_active' => true,
         ]);
 
     $response->assertInvalid(['kode']);
@@ -234,7 +244,7 @@ it('rejects categories outside the DRINK and FOOD master', function () {
             'nama' => 'Menu Kategori Invalid Uji',
             'kategori_menu_id' => $kategoriLain->id,
             'harga' => 20000,
-            'status' => 'tersedia',
+            'is_active' => true,
         ]);
 
     $response->assertInvalid(['kategori_menu_id']);
@@ -257,7 +267,7 @@ it('does not offer or accept an inactive category for a new menu', function () {
             'nama' => 'Menu Kategori Nonaktif Uji',
             'kategori_menu_id' => $kategoriMenu->id,
             'harga' => 18000,
-            'status' => 'tersedia',
+            'is_active' => true,
         ])
         ->assertInvalid('kategori_menu_id');
 
@@ -274,7 +284,7 @@ it('rejects nonpositive selling prices', function (float $harga) {
             'nama' => 'Menu Harga Invalid Uji',
             'kategori_menu_id' => $kategoriMenu->id,
             'harga' => $harga,
-            'status' => 'tersedia',
+            'is_active' => true,
         ]);
 
     $response->assertInvalid(['harga']);
@@ -284,7 +294,7 @@ it('rejects nonpositive selling prices', function (float $harga) {
     'negative' => -1,
 ]);
 
-it('rejects a status outside the existing menu statuses', function () {
+it('rejects an invalid manual activation state', function () {
     $kategoriMenu = KategoriMenu::where('kode_kategori', 'DRINK')->firstOrFail();
 
     $response = $this->actingAs(new User(['role' => 'manajer']))
@@ -294,10 +304,10 @@ it('rejects a status outside the existing menu statuses', function () {
             'nama' => 'Menu Status Invalid Uji',
             'kategori_menu_id' => $kategoriMenu->id,
             'harga' => 20000,
-            'status' => 'pending',
+            'is_active' => 'pending',
         ]);
 
-    $response->assertInvalid(['status']);
+    $response->assertInvalid(['is_active']);
     $this->assertDatabaseCount('menu', 0);
 });
 
@@ -313,7 +323,7 @@ it('forbids non-managers from listing or changing menus', function (string $role
         'nama' => 'Menu Akses Ditolak Uji',
         'kategori_menu_id' => $kategoriMenu->id,
         'harga' => 20000,
-        'status' => 'tersedia',
+        'is_active' => true,
     ]);
 
     $storeResponse->assertForbidden();
@@ -344,7 +354,8 @@ it('offers only active menus with recipes on the order form', function () {
         'nama' => 'Menu Nonaktif Uji',
         'kategori_menu_id' => $kategoriMenu->id,
         'harga' => 18000,
-        'status' => 'habis',
+        'is_active' => false,
+        'status' => 'tersedia',
     ]);
     $bahan = Bahan::create([
         'kode' => 'BHN-T01',
@@ -371,6 +382,30 @@ it('offers only active menus with recipes on the order form', function () {
         ->assertSee('Menu Aktif Ber-resep Uji')
         ->assertDontSee('Menu Aktif Tanpa Resep Uji')
         ->assertDontSee('Menu Nonaktif Uji');
+
+    $this->actingAs(new User(['role' => 'kasir']))
+        ->get(route('kasir.pesanan.create'))
+        ->assertOk()
+        ->assertSee('Menu Aktif Ber-resep Uji')
+        ->assertDontSee('Menu Nonaktif Uji');
+
+    $this->actingAs(new User(['role' => 'pelanggan']))
+        ->get(route('menu.pelanggan'))
+        ->assertOk()
+        ->assertSee('Menu Nonaktif Uji')
+        ->assertSee('Nonaktif');
+
+    $this->actingAs(new User(['role' => 'kasir']))
+        ->get(route('kasir.menu.index'))
+        ->assertOk()
+        ->assertSee('Menu Nonaktif Uji')
+        ->assertSee('Nonaktif manual');
+
+    $this->assertDatabaseHas('menu', [
+        'id' => $menuNonaktif->id,
+        'is_active' => false,
+        'status' => 'tersedia',
+    ]);
 });
 
 it('rejects direct orders for inactive menus and menus without recipes', function () {
@@ -380,7 +415,8 @@ it('rejects direct orders for inactive menus and menus without recipes', functio
         'nama' => 'Menu Nonaktif Uji',
         'kategori_menu_id' => $kategoriMenu->id,
         'harga' => 18000,
-        'status' => 'habis',
+        'is_active' => false,
+        'status' => 'tersedia',
     ]);
     $menuTanpaResep = Menu::create([
         'kode' => 'MNU-T14',

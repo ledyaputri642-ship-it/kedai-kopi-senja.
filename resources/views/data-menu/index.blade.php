@@ -24,14 +24,14 @@
     <div class="menu-head">
         <div>
             <h3>Data Menu</h3>
-            <p style="color:#78685e">Kelola nama, kategori, harga, dan status menu.</p>
+            <p style="color:#78685e">Kelola nama, kategori, harga, aktivasi manual, dan ketersediaan stok menu.</p>
         </div>
         <a class="menu-btn" href="{{ route('data-menu.create') }}">+ Tambah Menu</a>
     </div>
     <div style="overflow-x:auto">
         <table>
             <thead>
-                <tr><th>Kode</th><th>Nama Menu</th><th>Kategori</th><th>Harga</th><th>Status</th><th>Aksi</th></tr>
+                <tr><th>Kode</th><th>Nama Menu</th><th>Kategori</th><th>Harga</th><th>Aktivasi Manual</th><th>Ketersediaan Stok</th><th>Aksi</th></tr>
             </thead>
             <tbody>
             @forelse($menus as $menu)
@@ -41,14 +41,19 @@
                     <td>{{ $menu->kategoriMenu?->nama_kategori ?? 'Belum dikategorikan' }}</td>
                     <td>Rp {{ number_format((float)$menu->harga, 0, ',', '.') }}</td>
                     <td>
+                        <span class="menu-state {{ $menu->is_active ? 'menu-on' : 'menu-off' }}">
+                            {{ $menu->is_active ? 'Aktif' : 'Nonaktif manual' }}
+                        </span>
+                    </td>
+                    <td>
                         <span class="menu-state {{ $menu->status === 'tersedia' ? 'menu-on' : 'menu-off' }}">
-                            {{ $menu->status === 'tersedia' ? 'Aktif' : 'Nonaktif' }}
+                            {{ $menu->status === 'tersedia' ? 'Tersedia' : 'Habis' }}
                         </span>
                     </td>
                     <td><a href="{{ route('data-menu.edit', $menu) }}">Edit</a></td>
                 </tr>
             @empty
-                <tr><td colspan="6" style="text-align:center">Belum ada data menu.</td></tr>
+                <tr><td colspan="7" style="text-align:center">Belum ada data menu.</td></tr>
             @endforelse
             </tbody>
         </table>

@@ -79,19 +79,19 @@
             </div>
 
             <div style="margin-bottom:20px;">
-                <label for="status">Status</label>
-                <select id="status" name="status" required
+                <label for="is_active">Aktivasi Manual</label>
+                <select id="is_active" name="is_active" required
                         style="display:block; width:100%; margin-top:6px;">
-                    <option value="tersedia"
-                        @selected(old('status', $menu?->status ?? 'tersedia') === 'tersedia')>
-                        Aktif (tersedia)
+                    <option value="1"
+                        @selected((string) old('is_active', (int) ($menu?->is_active ?? true)) === '1')>
+                        Aktif
                     </option>
-                    <option value="habis"
-                        @selected(old('status', $menu?->status) === 'habis')>
-                        Nonaktif (habis)
+                    <option value="0"
+                        @selected((string) old('is_active', (int) ($menu?->is_active ?? true)) === '0')>
+                        Nonaktif manual
                     </option>
                 </select>
-                @error('status')
+                @error('is_active')
                     <small style="color:#8a2721;">{{ $message }}</small>
                 @enderror
             </div>

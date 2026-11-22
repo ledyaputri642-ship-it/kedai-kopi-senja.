@@ -34,6 +34,7 @@ class BuatPesanan
 
             $daftarMenu = DB::table('menu')
                 ->whereIn('id', array_keys($pilihan))
+                ->where('is_active', true)
                 ->where('status', 'tersedia')
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -141,11 +142,23 @@ class BuatPesanan
 
             DB::table('detail_pesanan')->insert($detail);
 
+            $penggunaanBahan = [];
+
             foreach ($kebutuhan as $bahanId => $jumlahButuh) {
+                $penggunaanBahan[] = [
+                    'pesanan_id' => $pesananId,
+                    'bahan_id' => $bahanId,
+                    'jumlah' => $jumlahButuh,
+                    'created_at' => $waktu,
+                    'updated_at' => $waktu,
+                ];
+
                 DB::table('bahan')
                     ->where('id', $bahanId)
                     ->decrement('stok', $jumlahButuh);
             }
+
+            DB::table('penggunaan_bahan_pesanan')->insert($penggunaanBahan);
 
             DB::table('pembayaran')->insert([
                 'pesanan_id' => $pesananId,

@@ -17,6 +17,7 @@ class KasirBuatPesananController extends Controller
         $ketersediaanMenu->handle();
 
         $menu = DB::table('menu')
+            ->where('is_active', true)
             ->where('status', 'tersedia')
             ->whereExists(function ($query) {
                 $query->selectRaw('1')

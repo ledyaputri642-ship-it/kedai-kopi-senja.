@@ -16,6 +16,7 @@ beforeEach(function () {
     expect(DB::connection()->getDatabaseName())->toBe(':memory:');
 
     Schema::dropIfExists('pembayaran');
+    Schema::dropIfExists('penggunaan_bahan_pesanan');
     Schema::dropIfExists('detail_pesanan');
     Schema::dropIfExists('pesanan');
     Schema::dropIfExists('resep');
@@ -43,6 +44,7 @@ beforeEach(function () {
         $table->text('deskripsi')->nullable();
         $table->decimal('harga', 12, 2);
         $table->string('gambar')->nullable();
+        $table->boolean('is_active')->default(true);
         $table->string('status')->default('tersedia');
         $table->timestamps();
     });
@@ -100,6 +102,15 @@ beforeEach(function () {
         $table->decimal('kembalian', 12, 2)->default(0);
         $table->dateTime('tanggal_bayar')->nullable();
         $table->timestamps();
+    });
+
+    Schema::create('penggunaan_bahan_pesanan', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('pesanan_id')->constrained('pesanan')->cascadeOnDelete();
+        $table->foreignId('bahan_id')->constrained('bahan')->restrictOnDelete();
+        $table->decimal('jumlah', 12, 2);
+        $table->timestamps();
+        $table->unique(['pesanan_id', 'bahan_id']);
     });
 });
 
@@ -179,6 +190,11 @@ it('saves historical prices and correct charges while decrementing shared stock 
 
     $response->assertRedirect(route('pesanan.create'));
     $pesanan = DB::table('pesanan')->first();
+    $this->assertDatabaseHas('penggunaan_bahan_pesanan', [
+        'pesanan_id' => $pesanan->id,
+        'bahan_id' => $bahan->id,
+        'jumlah' => 50,
+    ]);
 
     $this->assertDatabaseHas('pesanan', [
         'id' => $pesanan->id,
@@ -245,7 +261,7 @@ it('allows only a cashier to cancel a new order and restores stock only once', f
         'kode' => 'BHN-BTL',
         'nama' => 'Bahan Batal',
         'satuan' => 'g',
-        'stok' => 100,
+        'stok' => 40,
     ]);
     $menu = buatMenuTransaksi('MNU-BTL', 'Menu Batal', 10000, $bahan, 20);
 
@@ -258,28 +274,137 @@ it('allows only a cashier to cancel a new order and restores stock only once', f
         ->assertRedirect();
 
     $pesanan = DB::table('pesanan')->first();
-    expect((float) $bahan->fresh()->stok)->toBe(60.0);
+    expect((float) $bahan->fresh()->stok)->toBe(0.0);
+    $this->assertDatabaseHas('menu', ['id' => $menu->id, 'status' => 'habis']);
+    $this->assertDatabaseHas('penggunaan_bahan_pesanan', [
+        'pesanan_id' => $pesanan->id,
+        'bahan_id' => $bahan->id,
+        'jumlah' => 40,
+    ]);
 
     $this->actingAs($pelanggan)
         ->patch(route('kasir.pesanan.cancel', $pesanan->id))
         ->assertForbidden();
 
-    expect((float) $bahan->fresh()->stok)->toBe(60.0);
+    expect((float) $bahan->fresh()->stok)->toBe(0.0);
     $this->assertDatabaseHas('pesanan', ['id' => $pesanan->id, 'status' => 'baru']);
 
     $this->actingAs($kasir)
         ->patch(route('kasir.pesanan.cancel', $pesanan->id))
         ->assertRedirect(route('kasir.pesanan.index'));
 
-    expect((float) $bahan->fresh()->stok)->toBe(100.0);
+    expect((float) $bahan->fresh()->stok)->toBe(40.0);
     $this->assertDatabaseHas('pesanan', ['id' => $pesanan->id, 'status' => 'dibatalkan']);
+    $this->assertDatabaseHas('menu', ['id' => $menu->id, 'status' => 'tersedia']);
 
     $this->actingAs($kasir)
         ->from(route('kasir.pesanan.show', $pesanan->id))
         ->patch(route('kasir.pesanan.cancel', $pesanan->id))
         ->assertInvalid('pesanan');
 
+    expect((float) $bahan->fresh()->stok)->toBe(40.0);
+});
+
+it('restores the recorded ingredient amount when the recipe changes after order creation', function () {
+    $kasir = buatPenggunaTransaksi('kasir', 'kasir-resep-diubah@example.test');
+    $bahanAwal = Bahan::create([
+        'kode' => 'BHN-RUBAH-A',
+        'nama' => 'Bahan Resep Awal',
+        'satuan' => 'g',
+        'stok' => 100,
+    ]);
+    $bahanBaru = Bahan::create([
+        'kode' => 'BHN-RUBAH-B',
+        'nama' => 'Bahan Resep Baru',
+        'satuan' => 'g',
+        'stok' => 50,
+    ]);
+    $menu = buatMenuTransaksi('MNU-RUBAH', 'Menu Resep Berubah', 10000, $bahanAwal, 20);
+
+    $this->actingAs($kasir)
+        ->post(route('kasir.pesanan.store'), [
+            'nomor_meja' => 2,
+            'metode' => 'tunai',
+            'jumlah' => [$menu->id => 2],
+        ])
+        ->assertRedirect();
+
+    $pesanan = DB::table('pesanan')->first();
+    expect((float) $bahanAwal->fresh()->stok)->toBe(60.0);
+
+    Resep::where('menu_id', $menu->id)->update([
+        'bahan_id' => $bahanBaru->id,
+        'jumlah' => 30,
+    ]);
+
+    $this->actingAs($kasir)
+        ->patch(route('kasir.pesanan.cancel', $pesanan->id))
+        ->assertRedirect(route('kasir.pesanan.index'));
+
+    expect((float) $bahanAwal->fresh()->stok)->toBe(100.0);
+    expect((float) $bahanBaru->fresh()->stok)->toBe(50.0);
+});
+
+it('restores the recorded ingredient amount when the recipe is deactivated after order creation', function () {
+    $kasir = buatPenggunaTransaksi('kasir', 'kasir-resep-nonaktif-batal@example.test');
+    $bahan = Bahan::create([
+        'kode' => 'BHN-NONAKTIF-BATAL',
+        'nama' => 'Bahan Resep Dinonaktifkan',
+        'satuan' => 'g',
+        'stok' => 100,
+    ]);
+    $menu = buatMenuTransaksi('MNU-NONAKTIF-BATAL', 'Menu Resep Dinonaktifkan', 10000, $bahan, 20);
+
+    $this->actingAs($kasir)
+        ->post(route('kasir.pesanan.store'), [
+            'nomor_meja' => 2,
+            'metode' => 'tunai',
+            'jumlah' => [$menu->id => 2],
+        ])
+        ->assertRedirect();
+
+    $pesanan = DB::table('pesanan')->first();
+    expect((float) $bahan->fresh()->stok)->toBe(60.0);
+
+    Resep::where('menu_id', $menu->id)->update(['aktif' => false]);
+
+    $this->actingAs($kasir)
+        ->patch(route('kasir.pesanan.cancel', $pesanan->id))
+        ->assertRedirect(route('kasir.pesanan.index'));
+
     expect((float) $bahan->fresh()->stok)->toBe(100.0);
+});
+
+it('does not infer stock usage from the current recipe when a legacy order has no snapshot', function () {
+    $kasir = buatPenggunaTransaksi('kasir', 'kasir-snapshot-hilang@example.test');
+    $bahan = Bahan::create([
+        'kode' => 'BHN-SNAPSHOT-HILANG',
+        'nama' => 'Bahan Snapshot Hilang',
+        'satuan' => 'g',
+        'stok' => 100,
+    ]);
+    $menu = buatMenuTransaksi('MNU-SNAPSHOT-HILANG', 'Menu Snapshot Hilang', 10000, $bahan, 20);
+
+    $this->actingAs($kasir)
+        ->post(route('kasir.pesanan.store'), [
+            'nomor_meja' => 2,
+            'metode' => 'tunai',
+            'jumlah' => [$menu->id => 2],
+        ])
+        ->assertRedirect();
+
+    $pesanan = DB::table('pesanan')->first();
+    DB::table('penggunaan_bahan_pesanan')
+        ->where('pesanan_id', $pesanan->id)
+        ->delete();
+
+    $this->actingAs($kasir)
+        ->from(route('kasir.pesanan.show', $pesanan->id))
+        ->patch(route('kasir.pesanan.cancel', $pesanan->id))
+        ->assertInvalid('pesanan');
+
+    expect((float) $bahan->fresh()->stok)->toBe(60.0);
+    $this->assertDatabaseHas('pesanan', ['id' => $pesanan->id, 'status' => 'baru']);
 });
 
 it('enforces only the new to processing to completed order transitions', function () {

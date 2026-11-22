@@ -16,9 +16,17 @@ class Menu extends Model
         'deskripsi',
         'harga',
         'gambar',
+        'is_active',
         'status',
         'kategori_menu_id',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
 
     public function kategoriMenu(): BelongsTo
     {

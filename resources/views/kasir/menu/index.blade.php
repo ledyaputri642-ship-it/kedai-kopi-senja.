@@ -26,7 +26,9 @@
                 <h3>{{ $item->nama }}</h3>
                 <p>{{ $item->deskripsi ?: 'Tidak ada deskripsi.' }}</p>
                 <div class="menu-price">Rp {{ number_format($item->harga, 0, ',', '.') }}</div>
-                @if($item->status === 'tersedia')
+                @if(!$item->is_active)
+                    <span class="menu-status unavailable">Nonaktif manual</span>
+                @elseif($item->status === 'tersedia')
                     <span class="menu-status available">Tersedia</span>
                 @else
                     <span class="menu-status unavailable">Habis</span>

@@ -36,8 +36,14 @@
                     <h3>{{ $item->nama }}</h3>
                     <p>{{ $item->deskripsi ?? 'Tidak ada deskripsi.' }}</p>
                     <div class="harga">Rp {{ number_format($item->harga, 0, ',', '.') }}</div>
-                    <span class="status {{ $item->status === 'tersedia' ? 'tersedia' : 'habis' }}">
-                        {{ $item->status === 'tersedia' ? 'Tersedia' : 'Habis' }}
+                    <span class="status {{ !$item->is_active || $item->status === 'habis' ? 'habis' : 'tersedia' }}">
+                        @if (!$item->is_active)
+                            Nonaktif
+                        @elseif ($item->status === 'tersedia')
+                            Tersedia
+                        @else
+                            Habis
+                        @endif
                     </span>
                 </div>
             @endforeach

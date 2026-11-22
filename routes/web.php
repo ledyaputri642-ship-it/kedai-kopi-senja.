@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardManajerController;
 use App\Http\Controllers\KasirBuatPesananController;
 use App\Http\Controllers\KategoriMenuController;
 use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\ImportCsvController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\MenuManajemenController;
 use App\Http\Controllers\PasswordResetController;
@@ -100,6 +101,10 @@ Route::middleware(['auth', 'role:manajer'])->group(function () {
 
     Route::get('/dashboard-manajer', [DashboardManajerController::class, 'index'])
         ->name('dashboard.manajer');
+    Route::get('/import-csv', [ImportCsvController::class, 'index'])
+        ->name('import-csv.index');
+    Route::post('/import-csv', [ImportCsvController::class, 'store'])
+        ->name('import-csv.store');
 
     Route::resource('data-menu', MenuManajemenController::class)
         ->parameters(['data-menu' => 'menu'])

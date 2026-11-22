@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\PerbaruiKetersediaanMenu;
 use App\Models\KategoriMenu;
 use App\Models\Menu;
 use Illuminate\Database\Eloquent\Collection;
@@ -14,8 +15,10 @@ class MenuManajemenController extends Controller
 {
     private const MASTER_KATEGORI = ['DRINK', 'FOOD'];
 
-    public function index(): View
+    public function index(PerbaruiKetersediaanMenu $ketersediaanMenu): View
     {
+        $ketersediaanMenu->handle();
+
         $menus = Menu::with('kategoriMenu')
             ->orderBy('nama')
             ->get();
@@ -50,9 +53,10 @@ class MenuManajemenController extends Controller
         ]);
     }
 
-    public function update(Request $request, Menu $menu): RedirectResponse
+    public function update(Request $request, PerbaruiKetersediaanMenu $ketersediaanMenu, Menu $menu): RedirectResponse
     {
         $menu->update($this->validasi($request, $menu));
+        $ketersediaanMenu->handle();
 
         return redirect()
             ->route('data-menu.index')
@@ -92,7 +96,7 @@ class MenuManajemenController extends Controller
                 'gt:0',
                 'max:9999999999.99',
             ],
-            'status' => ['required', Rule::in(['tersedia', 'habis'])],
+            'is_active' => ['required', 'boolean'],
         ], [
             'kode.required' => 'Kode menu wajib diisi.',
             'kode.unique' => 'Kode menu sudah digunakan.',
@@ -103,8 +107,8 @@ class MenuManajemenController extends Controller
             'harga.numeric' => 'Harga jual harus berupa angka.',
             'harga.decimal' => 'Harga jual maksimal memiliki dua angka desimal.',
             'harga.gt' => 'Harga jual harus lebih dari nol.',
-            'status.required' => 'Status menu wajib dipilih.',
-            'status.in' => 'Status menu tidak valid.',
+            'is_active.required' => 'Status aktivasi manual wajib dipilih.',
+            'is_active.boolean' => 'Status aktivasi manual tidak valid.',
         ]);
     }
 

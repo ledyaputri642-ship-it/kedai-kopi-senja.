@@ -1,12 +1,23 @@
 <?php
 
 use App\Models\Bahan;
+use App\Models\Menu;
+use App\Models\Resep;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
+    expect(config('database.default'))->toBe('sqlite');
+    expect(config('database.connections.sqlite.database'))->toBe(':memory:');
+    expect(config('database.connections.sqlite.url'))->toBeEmpty();
+    expect(DB::connection()->getDriverName())->toBe('sqlite');
+    expect(DB::connection()->getDatabaseName())->toBe(':memory:');
+
     Schema::dropIfExists('stok_masuk');
+    Schema::dropIfExists('resep');
+    Schema::dropIfExists('menu');
     Schema::dropIfExists('bahan');
     Schema::dropIfExists('users');
 
@@ -23,6 +34,17 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    Schema::create('menu', function (Blueprint $table) {
+        $table->id();
+        $table->string('kode', 20)->unique();
+        $table->string('nama');
+        $table->text('deskripsi')->nullable();
+        $table->decimal('harga', 12, 2);
+        $table->boolean('is_active')->default(true);
+        $table->string('status')->default('tersedia');
+        $table->timestamps();
+    });
+
     Schema::create('bahan', function (Blueprint $table) {
         $table->id();
         $table->string('kode', 20)->unique();
@@ -33,6 +55,16 @@ beforeEach(function () {
         $table->decimal('harga_per_satuan', 12, 2)->default(0);
         $table->date('harga_diperbarui')->nullable();
         $table->timestamps();
+    });
+
+    Schema::create('resep', function (Blueprint $table) {
+        $table->id();
+        $table->foreignId('menu_id')->constrained('menu')->cascadeOnDelete();
+        $table->foreignId('bahan_id')->constrained('bahan')->cascadeOnDelete();
+        $table->decimal('jumlah', 12, 2);
+        $table->boolean('aktif')->default(true);
+        $table->timestamps();
+        $table->unique(['menu_id', 'bahan_id']);
     });
 
     Schema::create('stok_masuk', function (Blueprint $table) {
@@ -53,6 +85,29 @@ it('records stock received and updates the ingredient balance', function () {
         'satuan' => 'g',
         'stok' => 4,
     ]);
+    $menu = Menu::create([
+        'kode' => 'MNU-IN1',
+        'nama' => 'Menu Stok Masuk',
+        'harga' => 15000,
+        'status' => 'habis',
+    ]);
+    $menuNonaktifManual = Menu::create([
+        'kode' => 'MNU-IN2',
+        'nama' => 'Menu Nonaktif Manual',
+        'harga' => 15000,
+        'is_active' => false,
+        'status' => 'habis',
+    ]);
+    Resep::create([
+        'menu_id' => $menu->id,
+        'bahan_id' => $ingredient->id,
+        'jumlah' => 6,
+    ]);
+    Resep::create([
+        'menu_id' => $menuNonaktifManual->id,
+        'bahan_id' => $ingredient->id,
+        'jumlah' => 6,
+    ]);
 
     $this->actingAs($manager)
         ->post(route('stok.store'), [
@@ -71,6 +126,16 @@ it('records stock received and updates the ingredient balance', function () {
         'keterangan' => 'Pembelian bahan',
     ]);
     expect((float) $ingredient->fresh()->stok)->toBe(7.5);
+    $this->assertDatabaseHas('menu', [
+        'id' => $menu->id,
+        'is_active' => true,
+        'status' => 'tersedia',
+    ]);
+    $this->assertDatabaseHas('menu', [
+        'id' => $menuNonaktifManual->id,
+        'is_active' => false,
+        'status' => 'tersedia',
+    ]);
 });
 
 it('rejects invalid stock amounts and prevents non-managers from changing stock', function () {

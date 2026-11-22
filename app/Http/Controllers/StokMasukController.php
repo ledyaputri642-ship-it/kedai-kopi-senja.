@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\PerbaruiKetersediaanMenu;
 use App\Models\Bahan;
 use App\Models\StokMasuk;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -25,7 +27,7 @@ class StokMasukController extends Controller
         return view('stok.create', compact('bahan'));
     }
 
-    public function store(Request $request)
+    public function store(Request $request, PerbaruiKetersediaanMenu $ketersediaanMenu): RedirectResponse
     {
         $data = $request->validate([
             'bahan_id' => 'required|exists:bahan,id',
@@ -34,7 +36,7 @@ class StokMasukController extends Controller
             'keterangan' => 'nullable|string|max:1000',
         ]);
 
-        DB::transaction(function () use ($data) {
+        DB::transaction(function () use ($data, $ketersediaanMenu): void {
             $bahan = Bahan::whereKey($data['bahan_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -58,6 +60,8 @@ class StokMasukController extends Controller
             if (! $berhasil) {
                 throw new \RuntimeException('Stok bahan gagal diperbarui.');
             }
+
+            $ketersediaanMenu->handle();
         });
 
         return redirect()
