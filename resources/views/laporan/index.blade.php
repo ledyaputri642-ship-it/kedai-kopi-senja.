@@ -48,7 +48,7 @@
     <h3>Laporan Bahan Menipis</h3>
     <div style="overflow-x:auto">
         <table>
-            <thead><tr><th>Bahan</th><th>Stok</th><th>Batas Minimum</th><th>Satuan</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Bahan</th><th>Stok</th><th>Batas Minimum</th><th>Satuan</th><th>Pembaruan Harga</th><th>Aksi</th></tr></thead>
             <tbody>
             @forelse($bahanMenipis as $item)
                 <tr>
@@ -56,10 +56,11 @@
                     <td>{{ number_format((float)$item->stok,2,',','.') }}</td>
                     <td>{{ number_format((float)$item->stok_minimum,2,',','.') }}</td>
                     <td>{{ $item->satuan }}</td>
+                    <td>{{ $item->labelPembaruanHarga() }}</td>
                     <td><a href="{{ route('bahan.edit', $item->id) }}">Kelola bahan</a></td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="report-empty">Tidak ada bahan yang menipis.</td></tr>
+                <tr><td colspan="6" class="report-empty">Tidak ada bahan yang menipis.</td></tr>
             @endforelse
             </tbody>
         </table>

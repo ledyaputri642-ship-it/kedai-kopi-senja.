@@ -36,7 +36,7 @@
                 <tr>
                     <th>Kode</th><th>Nama Bahan</th><th>Stok</th>
                     <th>Batas Minimum</th><th>Satuan</th>
-                    <th>Harga/Satuan</th><th>Status</th><th>Aksi</th>
+                    <th>Harga/Satuan</th><th>Pembaruan Harga</th><th>Status</th><th>Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -48,6 +48,7 @@
                     <td>{{ number_format((float)$item->stok_minimum, 2, ',', '.') }}</td>
                     <td>{{ $item->satuan }}</td>
                     <td>Rp {{ number_format((float)$item->harga_per_satuan, 0, ',', '.') }}</td>
+                    <td>{{ $item->labelPembaruanHarga() }}</td>
                     <td>
                         @if((float)$item->stok <= 0)
                             <span class="bahan-status bahan-habis">Habis</span>
@@ -67,7 +68,7 @@
 </td>
                 </tr>
             @empty
-                <tr><td colspan="8" style="text-align:center">Belum ada data bahan.</td></tr>
+                <tr><td colspan="9" style="text-align:center">Belum ada data bahan.</td></tr>
             @endforelse
             </tbody>
         </table>

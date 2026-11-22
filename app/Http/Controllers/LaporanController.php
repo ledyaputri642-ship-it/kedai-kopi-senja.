@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bahan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -43,7 +44,7 @@ class LaporanController extends Controller
 
         $totalPenjualan = (float) $penjualan->sum('total_penjualan');
 
-        $bahanMenipis = DB::table('bahan')
+        $bahanMenipis = Bahan::query()
             ->whereColumn('stok', '<=', 'stok_minimum')
             ->orderBy('nama')
             ->get();

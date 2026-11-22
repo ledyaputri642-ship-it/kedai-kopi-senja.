@@ -16,6 +16,7 @@ beforeEach(function () {
         $table->decimal('stok', 12, 2)->default(0);
         $table->decimal('stok_minimum', 12, 2)->default(0);
         $table->decimal('harga_per_satuan', 12, 2)->default(0);
+        $table->date('harga_diperbarui')->nullable();
         $table->timestamps();
     });
 });
@@ -27,6 +28,7 @@ it('opens the stock page from the manager sidebar and filters ingredient stock',
         'satuan' => 'g',
         'stok' => 20,
         'stok_minimum' => 5,
+        'harga_diperbarui' => '2026-11-20',
     ]);
     Bahan::create([
         'kode' => 'BHN-ST2',
@@ -34,6 +36,7 @@ it('opens the stock page from the manager sidebar and filters ingredient stock',
         'satuan' => 'g',
         'stok' => 3,
         'stok_minimum' => 5,
+        'harga_diperbarui' => null,
     ]);
     Bahan::create([
         'kode' => 'BHN-ST3',
@@ -49,6 +52,11 @@ it('opens the stock page from the manager sidebar and filters ingredient stock',
         ->assertOk()
         ->assertSee(route('stok-bahan.index'))
         ->assertSee(route('stok.create', ['bahan_id' => 2]));
+
+    $this->get(route('bahan.index'))
+        ->assertOk()
+        ->assertSee('20 November 2026')
+        ->assertSee('Belum diperbarui');
 
     $this->get(route('stok-bahan.index', ['status' => 'menipis']))
         ->assertOk()

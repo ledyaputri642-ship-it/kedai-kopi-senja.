@@ -4,9 +4,9 @@ use App\Models\Bahan;
 use App\Models\Menu;
 use App\Models\Resep;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -96,6 +96,7 @@ it('reports completed paid sales by payment date and uses active recipe costs', 
         'stok' => 0,
         'stok_minimum' => 3,
         'harga_per_satuan' => 100,
+        'harga_diperbarui' => '2026-11-20',
     ]);
     $bahanNonaktif = Bahan::create([
         'kode' => 'BHN-LAP2',
@@ -104,6 +105,13 @@ it('reports completed paid sales by payment date and uses active recipe costs', 
         'stok' => 8,
         'stok_minimum' => 2,
         'harga_per_satuan' => 1000,
+    ]);
+    Bahan::create([
+        'kode' => 'BHN-LAP3',
+        'nama' => 'Bahan Tanpa Pembaruan',
+        'satuan' => 'g',
+        'stok' => 0,
+        'stok_minimum' => 1,
     ]);
     Resep::create([
         'menu_id' => $menu->id,
@@ -189,6 +197,8 @@ it('reports completed paid sales by payment date and uses active recipe costs', 
         ->assertSee('Menu Laporan Uji')
         ->assertSee('Rp 20.000')
         ->assertSee('Bahan Laporan Aktif')
+        ->assertSee('20 November 2026')
+        ->assertSee('Belum diperbarui')
         ->assertSee('Rp 2.000')
         ->assertSee('Rp 8.000')
         ->assertDontSee('Bahan Laporan Nonaktif');
