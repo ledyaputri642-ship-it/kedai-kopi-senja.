@@ -20,7 +20,7 @@ class LaporanController extends Controller
 
         if ($mulai > $selesai) {
             return back()->withErrors([
-                'periode' => 'Tanggal mulai tidak boleh melebihi tanggal selesai.'
+                'periode' => 'Tanggal mulai tidak boleh melebihi tanggal selesai.',
             ]);
         }
 
@@ -67,6 +67,7 @@ class LaporanController extends Controller
                 $item->persentase_margin = $item->harga > 0
                     ? ($item->margin / $item->harga) * 100
                     : 0;
+
                 return $item;
             })
             ->sortByDesc('margin')
@@ -85,7 +86,7 @@ class LaporanController extends Controller
 
         if ($url === '' || $key === '') {
             return back()->withErrors([
-                'supplier' => 'Konfigurasi API supplier belum tersedia.'
+                'supplier' => 'Konfigurasi API supplier belum tersedia.',
             ]);
         }
 
@@ -93,19 +94,19 @@ class LaporanController extends Controller
             $response = Http::acceptJson()
                 ->withHeaders(['X-API-Key' => $key])
                 ->timeout(25)
-                ->get($url . '/harga-bahan');
+                ->get($url);
 
-            if (!$response->successful()) {
+            if (! $response->successful()) {
                 return back()->withErrors([
-                    'supplier' => 'Supplier gagal memberikan data harga. HTTP ' . $response->status()
+                    'supplier' => 'Supplier gagal memberikan data harga. HTTP '.$response->status(),
                 ]);
             }
 
             $payload = $response->json();
 
-            if (!is_array($payload)) {
+            if (! is_array($payload)) {
                 return back()->withErrors([
-                    'supplier' => 'Format data harga dari supplier tidak valid.'
+                    'supplier' => 'Format data harga dari supplier tidak valid.',
                 ]);
             }
 
@@ -113,7 +114,7 @@ class LaporanController extends Controller
 
             if ($items === []) {
                 return back()->withErrors([
-                    'supplier' => 'Daftar harga bahan tidak ditemukan pada respons API.'
+                    'supplier' => 'Daftar harga bahan tidak ditemukan pada respons API.',
                 ]);
             }
 
@@ -122,8 +123,9 @@ class LaporanController extends Controller
 
             DB::transaction(function () use ($items, &$berhasil, &$dilewati) {
                 foreach ($items as $item) {
-                    if (!is_array($item)) {
+                    if (! is_array($item)) {
                         $dilewati++;
+
                         continue;
                     }
 
@@ -135,8 +137,9 @@ class LaporanController extends Controller
                     $nama = $data['nama_bahan'] ?? $data['nama'] ?? $data['name'] ?? null;
                     $harga = $data['harga_per_satuan'] ?? $data['harga'] ?? $data['price'] ?? $data['unit_price'] ?? null;
 
-                    if (!is_numeric($harga) || (float) $harga < 0) {
+                    if (! is_numeric($harga) || (float) $harga < 0) {
                         $dilewati++;
+
                         continue;
                     }
 
@@ -146,14 +149,15 @@ class LaporanController extends Controller
                         $bahan = DB::table('bahan')->where('kode', $kode)->first();
                     }
 
-                    if (!$bahan && $nama) {
+                    if (! $bahan && $nama) {
                         $bahan = DB::table('bahan')
                             ->whereRaw('LOWER(TRIM(nama)) = ?', [mb_strtolower(trim($nama))])
                             ->first();
                     }
 
-                    if (!$bahan) {
+                    if (! $bahan) {
                         $dilewati++;
+
                         continue;
                     }
 
@@ -169,7 +173,7 @@ class LaporanController extends Controller
 
             if ($berhasil === 0) {
                 return back()->withErrors([
-                    'supplier' => 'Tidak ada harga yang cocok dengan data bahan di sistem. Periksa format respons API supplier.'
+                    'supplier' => 'Tidak ada harga yang cocok dengan data bahan di sistem. Periksa format respons API supplier.',
                 ]);
             }
 
@@ -181,7 +185,7 @@ class LaporanController extends Controller
             report($e);
 
             return back()->withErrors([
-                'supplier' => 'Sinkronisasi gagal. Periksa koneksi dan respons API supplier.'
+                'supplier' => 'Sinkronisasi gagal. Periksa koneksi dan respons API supplier.',
             ]);
         }
     }

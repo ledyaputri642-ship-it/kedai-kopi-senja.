@@ -4,8 +4,11 @@ use App\Models\Bahan;
 use App\Models\Menu;
 use App\Models\Resep;
 use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
@@ -21,6 +24,7 @@ beforeEach(function () {
         $table->decimal('stok', 12, 2)->default(0);
         $table->decimal('stok_minimum', 12, 2)->default(0);
         $table->decimal('harga_per_satuan', 12, 2)->default(0);
+        $table->date('harga_diperbarui')->nullable();
         $table->timestamps();
     });
 
@@ -199,4 +203,74 @@ it('rejects a report period whose start date is after its end date', function ()
         ]))
         ->assertRedirect(route('laporan.index'))
         ->assertSessionHasErrors('periode');
+});
+
+it('requests the configured full supplier endpoint with its API key and saves matching prices', function () {
+    $endpoint = 'https://ukksmkn1katapang.next-it.co.id/kafe/harga-bahan';
+    config([
+        'layanan.url' => $endpoint,
+        'layanan.api_key' => 'test-api-key',
+    ]);
+
+    $bahan = Bahan::create([
+        'kode' => 'BHN-LAP-API',
+        'nama' => 'Bahan Supplier',
+        'satuan' => 'g',
+        'harga_per_satuan' => 100,
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        $endpoint => Http::response([
+            ['kode_bahan' => $bahan->kode, 'harga_per_satuan' => 275],
+        ]),
+    ]);
+
+    $this->actingAs(new User(['role' => 'manajer']))
+        ->from(route('laporan.index'))
+        ->post(route('laporan.supplier.sync'))
+        ->assertRedirect(route('laporan.index'))
+        ->assertSessionHas('success', 'Sinkronisasi selesai: 1 harga diperbarui, 0 data dilewati.');
+
+    Http::assertSent(fn (ClientRequest $request): bool => $request->url() === $endpoint
+        && $request->hasHeader('X-API-Key', 'test-api-key'));
+    $this->assertDatabaseHas('bahan', [
+        'id' => $bahan->id,
+        'harga_per_satuan' => '275.00',
+    ]);
+});
+
+it('keeps the saved price when the supplier endpoint is unavailable', function () {
+    $endpoint = 'https://ukksmkn1katapang.next-it.co.id/kafe/harga-bahan';
+    config([
+        'layanan.url' => $endpoint,
+        'layanan.api_key' => 'test-api-key',
+    ]);
+
+    $bahan = Bahan::create([
+        'kode' => 'BHN-LAP-OFFLINE',
+        'nama' => 'Bahan Supplier Offline',
+        'satuan' => 'g',
+        'harga_per_satuan' => 125,
+        'harga_diperbarui' => '2026-11-20',
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake([
+        $endpoint => function () {
+            throw new ConnectionException('Supplier API unavailable.');
+        },
+    ]);
+
+    $this->actingAs(new User(['role' => 'manajer']))
+        ->from(route('laporan.index'))
+        ->post(route('laporan.supplier.sync'))
+        ->assertRedirect(route('laporan.index'))
+        ->assertSessionHasErrors('supplier');
+
+    $this->assertDatabaseHas('bahan', [
+        'id' => $bahan->id,
+        'harga_per_satuan' => '125.00',
+        'harga_diperbarui' => '2026-11-20',
+    ]);
 });
